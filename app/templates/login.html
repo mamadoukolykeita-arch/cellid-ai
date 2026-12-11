@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Connexion — CELL-ID AI{% endblock %}
+{% block content %}
+<div class="container login-wrap">
+  <div class="card-soft p-4 p-md-5 auth-card">
+    <div class="text-center mb-4">
+      <div class="brand-mark mx-auto mb-3" style="width:44px;height:44px;font-size:1.3rem">C</div>
+      <h1 class="h4 fw-bold mb-1">Connexion</h1>
+      <p class="small muted mb-0">Accédez à vos profils et analyses.</p>
+    </div>
+    <form method="post" action="/login">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="mb-3">
+        <label class="form-label small fw-semibold" for="email">Adresse e-mail</label>
+        <input class="form-control" id="email" name="email" type="email" placeholder="vous@laboratoire.fr" required autofocus>
+      </div>
+      <div class="mb-3">
+        <label class="form-label small fw-semibold" for="password">Mot de passe</label>
+        <input class="form-control" id="password" name="password" type="password" placeholder="••••••••" required>
+      </div>
+      <button class="btn btn-accent w-100 py-2 fw-bold" type="submit">Se connecter</button>
+    </form>
+    <div class="text-center small mt-3">
+      Pas encore de compte ? <a href="/register">Créer un compte</a>
+    </div>
+    <div class="alert alert-light border mt-4 mb-0 small">
+      <strong>Démo :</strong> <span class="mono">demo@cellid.ai</span> / <span class="mono">demo1234</span>
+    </div>
+  </div>
+</div>
+{% endblock %}

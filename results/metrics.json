@@ -1,0 +1,99 @@
+{
+ "règles": {
+  "test_A": {
+   "accuracy": 0.9289,
+   "macro_f1": 0.9255
+  },
+  "test_B": {
+   "accuracy": 0.9039,
+   "macro_f1": 0.9047
+  }
+ },
+ "Régression logistique": {
+  "validation_croisée_A": {
+   "moyenne": 0.9986,
+   "écart_type": 0.001
+  },
+  "test_A": {
+   "accuracy": 0.9983,
+   "macro_f1": 0.9983
+  },
+  "test_B_externe": {
+   "accuracy": 0.9083,
+   "macro_f1": 0.9083
+  },
+  "entraîné_A+B → test_B": {
+   "accuracy": 0.9794,
+   "macro_f1": 0.9794
+  }
+ },
+ "Forêt aléatoire": {
+  "validation_croisée_A": {
+   "moyenne": 0.9989,
+   "écart_type": 0.0008
+  },
+  "test_A": {
+   "accuracy": 0.9978,
+   "macro_f1": 0.9978
+  },
+  "test_B_externe": {
+   "accuracy": 0.9244,
+   "macro_f1": 0.9238
+  },
+  "entraîné_A+B → test_B": {
+   "accuracy": 0.9733,
+   "macro_f1": 0.9733
+  }
+ },
+ "rapport_RF_test_B": {
+  "contaminated": {
+   "precision": 0.963855421686747,
+   "recall": 0.8,
+   "f1-score": 0.8743169398907104,
+   "support": 300.0
+  },
+  "degraded": {
+   "precision": 0.8163265306122449,
+   "recall": 0.9333333333333333,
+   "f1-score": 0.8709175738724728,
+   "support": 300.0
+  },
+  "different": {
+   "precision": 0.9523809523809523,
+   "recall": 1.0,
+   "f1-score": 0.975609756097561,
+   "support": 300.0
+  },
+  "mutation": {
+   "precision": 0.8875379939209727,
+   "recall": 0.9733333333333334,
+   "f1-score": 0.9284578696343402,
+   "support": 300.0
+  },
+  "parent_child": {
+   "precision": 0.9676375404530745,
+   "recall": 0.9966666666666667,
+   "f1-score": 0.9819376026272578,
+   "support": 300.0
+  },
+  "same": {
+   "precision": 0.9921568627450981,
+   "recall": 0.8433333333333334,
+   "f1-score": 0.9117117117117117,
+   "support": 300.0
+  },
+  "accuracy": 0.9244444444444444,
+  "macro avg": {
+   "precision": 0.9299825502998482,
+   "recall": 0.9244444444444446,
+   "f1-score": 0.9238252423056755,
+   "support": 1800.0
+  },
+  "weighted avg": {
+   "precision": 0.9299825502998482,
+   "recall": 0.9244444444444444,
+   "f1-score": 0.9238252423056758,
+   "support": 1800.0
+  }
+ }
+}

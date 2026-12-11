@@ -1,0 +1,33 @@
+digraph G {
+  graph [fontname="Helvetica", fontsize=11, bgcolor="white", pad="0.3", nodesep="0.35", ranksep="0.55"];
+  node  [fontname="Helvetica", fontsize=10, color="#6B7F79"];
+  edge  [fontname="Helvetica", fontsize=9, color="#6B7F79"];
+
+  graph [rankdir=LR, label="CELL-ID AI — Modèle logique de données (MLD)", labelloc=t, fontsize=15, fontcolor="#0B1F1A"];
+  node [shape=record, style="filled", fillcolor="white", fontsize=8.5];
+
+  utilisateur [label="{utilisateur|PK id\lnom\lemail (UQ)\lmot_de_passe_hash\lrole\lcree_le\l}"];
+  individu [label="{individu|PK id\lcode_anonyme (UQ)\lorigine_donnees\lcree_le\l}"];
+  echantillon [label="{echantillon|PK id\lFK individu_id\ltype_tissu\ldate_collecte\l}"];
+  profil [label="{profil|PK id\lFK echantillon_id\lFK importe_par\lnom\lqualite\lcree_le\l}"];
+  genotype [label="{genotype|PK id\lFK profil_id\lFK locus_id\lallele1\lallele2\lraw\lstatut\lUQ(profil_id, locus_id)\l}"];
+  locus [label="{locus|PK id\lnom (UQ)\lchromosome\lallele_min\lallele_max\l}"];
+  frequence [label="{frequence_allelique|PK id\lFK locus_id\lallele\lfrequence\lpopulation\lsource\lUQ(locus_id, allele, population)\l}"];
+  analyse [label="{analyse|PK id\lFK profil_a_id\lFK profil_b_id\lFK utilisateur_id\lloci_compares\ldivergences\llog10_lr\lprobabilite_posteriori\lverdict\lclasse_ia\lconfiance_ia\lpopulation\lcree_le\l}"];
+  resultat [label="{resultat_locus|PK id\lFK analyse_id\lFK locus_id\lstatut\lallele_a\lallele_b\llog10_lr\l}"];
+  anomalie [label="{anomalie|PK id\lFK analyse_id\ltype\lgravite\lmessage\l}"];
+  audit [label="{journal_audit|PK id\lFK utilisateur_id\laction\ldetails\ldate_action\l}"];
+
+  individu -> echantillon [label="1,N"];
+  echantillon -> profil [label="1,N"];
+  profil -> genotype [label="1,20"];
+  locus -> genotype [label="1,N"];
+  locus -> frequence [label="1,N"];
+  profil -> analyse [label="A", style=dashed];
+  profil -> analyse [label="B", style=dashed];
+  utilisateur -> analyse [label="1,N"];
+  analyse -> resultat [label="1,20"];
+  analyse -> anomalie [label="0,N"];
+  utilisateur -> profil [label="importe", style=dashed];
+  utilisateur -> audit [label="1,N"];
+}

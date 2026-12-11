@@ -1,0 +1,51 @@
+"""Configuration centralisée de la plateforme CELL-ID AI."""
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
+
+
+def _env(key: str, default: str) -> str:
+    return os.getenv(key, default)
+
+
+def _normalize_database_url(url: str) -> str:
+    """Accepte les URL Render/Heroku et choisit le bon pilote SQLAlchemy.
+
+    Render fournit ``postgresql://...`` ; SQLAlchemy a besoin du pilote
+    explicite. On ne touche pas aux URL MySQL/SQLite déjà qualifiées.
+    """
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url[len("postgresql://"):]
+    return url
+
+
+class Settings:
+    app_name = "CELL-ID AI"
+    app_version = "1.0.0"
+    secret_key = _env("SECRET_KEY", "dev-secret-a-changer-en-production")
+    database_url = _normalize_database_url(
+        _env(
+            "DATABASE_URL",
+            "mysql+pymysql://cellid_app:cellid_app_2026@127.0.0.1:3306/cell_id_ai?charset=utf8mb4",
+        )
+    )
+    # Population de fréquences utilisée par défaut pour les calculs.
+    default_population = _env("DEFAULT_POPULATION", "Europe (norSTR 2023)")
+    debug = _env("DEBUG", "0") == "1"
+    session_cookie = "cellid_session"
+    # Limite de sécurité : au-delà, on refuse l'import (anti-DoS simple).
+    max_profiles = 5000
+
+
+settings = Settings()
+
+DATA_DIR = BASE_DIR / "data"
+RESULTS_DIR = BASE_DIR / "results"
+TEMPLATES_DIR = BASE_DIR / "app" / "templates"
+STATIC_DIR = BASE_DIR / "app" / "static"

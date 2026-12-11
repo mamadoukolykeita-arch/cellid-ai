@@ -1,0 +1,98 @@
+{
+ "donnees": {
+  "entrainement": "Europe (norSTR 2023)",
+  "test_externe": "Norvège (norSTR 2023)",
+  "n_train": 5400,
+  "n_test": 1500
+ },
+ "regles": {
+  "test_A": {
+   "accuracy": 0.8987,
+   "macro_f1": 0.8835
+  },
+  "test_B_externe": {
+   "accuracy": 0.906,
+   "macro_f1": 0.9069
+  }
+ },
+ "Régression logistique": {
+  "validation_croisée_A": {
+   "moyenne": 0.9987,
+   "écart_type": 0.0013
+  },
+  "test_A": {
+   "accuracy": 0.9967,
+   "macro_f1": 0.9967
+  },
+  "test_B_externe": {
+   "accuracy": 0.8973,
+   "macro_f1": 0.9
+  }
+ },
+ "Forêt aléatoire": {
+  "validation_croisée_A": {
+   "moyenne": 0.9985,
+   "écart_type": 0.0005
+  },
+  "test_A": {
+   "accuracy": 0.9987,
+   "macro_f1": 0.9987
+  },
+  "test_B_externe": {
+   "accuracy": 0.9013,
+   "macro_f1": 0.9032
+  }
+ },
+ "rapport_RF_test_B": {
+  "contaminated": {
+   "precision": 1.0,
+   "recall": 0.916,
+   "f1-score": 0.9561586638830898,
+   "support": 250.0
+  },
+  "degraded": {
+   "precision": 0.6840579710144927,
+   "recall": 0.944,
+   "f1-score": 0.7932773109243697,
+   "support": 250.0
+  },
+  "different": {
+   "precision": 0.9541984732824428,
+   "recall": 1.0,
+   "f1-score": 0.9765625,
+   "support": 250.0
+  },
+  "mutation": {
+   "precision": 0.9158878504672897,
+   "recall": 0.784,
+   "f1-score": 0.8448275862068966,
+   "support": 250.0
+  },
+  "parent_child": {
+   "precision": 0.9689922480620154,
+   "recall": 1.0,
+   "f1-score": 0.984251968503937,
+   "support": 250.0
+  },
+  "same": {
+   "precision": 0.9947916666666666,
+   "recall": 0.764,
+   "f1-score": 0.8642533936651584,
+   "support": 250.0
+  },
+  "accuracy": 0.9013333333333333,
+  "macro avg": {
+   "precision": 0.9196547015821511,
+   "recall": 0.9013333333333334,
+   "f1-score": 0.9032219038639088,
+   "support": 1500.0
+  },
+  "weighted avg": {
+   "precision": 0.9196547015821512,
+   "recall": 0.9013333333333333,
+   "f1-score": 0.9032219038639087,
+   "support": 1500.0
+  }
+ },
+ "duree_s": 3.6
+}

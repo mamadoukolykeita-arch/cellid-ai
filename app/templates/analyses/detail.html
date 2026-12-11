@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}Analyse #{{ "%04d"|format(analyse.id) }} — CELL-ID AI{% endblock %}
+{% block content %}
+{% set lr_applicable = analyse.verdict in ['strong','probable','one_divergence','exclusion'] %}
+<div class="container">
+  <div class="page-head d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div>
+      <span class="eyebrow">Analyse #{{ "%04d"|format(analyse.id) }}</span>
+      <h1 class="mt-2 mb-1">{{ analyse.profil_a.nom }} <span class="muted fw-normal">vs</span> {{ analyse.profil_b.nom }}</h1>
+      <p class="muted mb-0">{{ analyse.cree_le.strftime('%d/%m/%Y à %H:%M') if analyse.cree_le else '' }} · Population : {{ analyse.population }}</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-secondary" href="/analyses/{{ analyse.id }}/report.pdf" target="_blank">Exporter en PDF</a>
+      <a class="btn btn-accent" href="/analyses/new">Nouvelle analyse</a>
+    </div>
+  </div>
+
+  <div class="verdict-banner {{ verdict_colors.get(analyse.verdict,'secondary') }} mt-3">
+    <div class="row align-items-center g-3">
+      <div class="col-lg-7">
+        <div class="small text-uppercase fw-bold mb-1" style="letter-spacing:.1em;opacity:.85">Verdict</div>
+        <div class="display-6 fw-bold" style="line-height:1.1">{{ analyse.verdict_libelle }}</div>
+        <div class="mt-2 small" style="opacity:.85">
+          Basé sur {{ analyse.loci_compares }} loci comparables, {{ analyse.divergences }} divergence(s).
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="row text-center">
+          <div class="col-4">
+            <div class="fs-2 fw-bold">{{ analyse.loci_compares }}</div>
+            <div class="small" style="opacity:.8">loci comparés</div>
+          </div>
+          <div class="col-4">
+            <div class="fs-2 fw-bold">{{ analyse.divergences }}</div>
+            <div class="small" style="opacity:.8">divergences</div>
+          </div>
+          <div class="col-4">
+            <div class="fs-2 fw-bold">{% if lr_applicable %}{{ "%.2f"|format(analyse.log10_lr|float) }}{% else %}—{% endif %}</div>
+            <div class="small" style="opacity:.8">log₁₀(LR)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mt-1">
+    <div class="col-lg-4">
+      <div class="card-soft p-4 mb-4">
+        <h2 class="h6 fw-bold mb-3">Rapport de vraisemblance</h2>
+        {% if lr_applicable %}
+        <div class="mb-2 d-flex justify-content-between small">
+          <span class="muted">log₁₀(LR)</span>
+          <span class="fw-bold mono">{{ "%.4f"|format(analyse.log10_lr|float) }}</span>
+        </div>
+        <div class="mb-3 d-flex justify-content-between small">
+          <span class="muted">LR (≈)</span>
+          <span class="fw-bold mono">
+            {% set lr = analyse.log10_lr|float %}
+            {% if lr < 12 %}{{ "{:,.0f}".format(10 ** lr).replace(',', ' ') }}{% else %}> 10¹²{% endif %}
+          </span>
+        </div>
+        <div class="mb-3 d-flex justify-content-between small">
+          <span class="muted">Posteriori (prior 50/50)</span>
+          <span class="fw-bold mono">
+            {% if analyse.probabilite_posteriori is not none %}{{ "%.2f"|format(analyse.probabilite_posteriori|float) }} %{% else %}—{% endif %}
+          </span>
+        </div>
+        <p class="small muted mb-0">LR = P(profils | même personne) / P(profils | personnes différentes), avec correction de sous-structure θ = 0,01.</p>
+        {% else %}
+        <p class="small muted mb-0">
+          Le rapport de vraisemblance « même personne » n'est pas applicable à ce verdict.
+          {% if analyse.verdict == 'kinship' %}Un lien de parenté se mesure avec un indice de paternité, pas avec un LR d'identité.{% endif %}
+          {% if analyse.verdict == 'mixed' %}Un mélange nécessite une déconvolution avant tout calcul.{% endif %}
+          {% if analyse.verdict == 'insufficient' %}Trop peu de loci sont exploitables.{% endif %}
+        </p>
+        {% endif %}
+      </div>
+
+      <div class="card-soft p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <h2 class="h6 fw-bold mb-0">Module IA</h2>
+          <span class="badge bg-warning-subtle text-warning">expérimental</span>
+        </div>
+        {% if analyse.classe_ia %}
+          <div class="stat-value" style="font-size:1.35rem">{{ ia_label.get(analyse.classe_ia, analyse.classe_ia) }}</div>
+          <div class="d-flex justify-content-between small mt-2 mb-1">
+            <span class="muted">Confiance du modèle</span>
+            <span class="fw-semibold">{{ "%.1f"|format(analyse.confiance_ia|float) }} %</span>
+          </div>
+          <div class="quality-bar mb-2"><span style="width: {{ analyse.confiance_ia|float }}%"></span></div>
+          <p class="small muted mb-0">
+            Forêt aléatoire entraînée sur les fréquences européennes, testée sur une population
+            norvégienne distincte. Ce classifieur est un indicateur d'incertitude : il ne remplace
+            pas le verdict fondé sur le rapport de vraisemblance.
+          </p>
+        {% else %}
+          <p class="small muted mb-0">Modèle IA non disponible. Le verdict LR reste valide.</p>
+        {% endif %}
+      </div>
+
+      <div class="card-soft p-4">
+        <h2 class="h6 fw-bold mb-3">Anomalies</h2>
+        {% if analyse.anomalies %}
+          {% for an in analyse.anomalies %}
+          <div class="d-flex gap-2 mb-3">
+            <span class="badge bg-{{ 'danger' if an.gravite == 'critique' else ('warning' if an.gravite == 'attention' else 'secondary') }}" style="height:fit-content">{{ an.gravite }}</span>
+            <div class="small muted">{{ an.message }}</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="small muted mb-0">Aucune anomalie détectée.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-lg-8">
+      <div class="card-soft p-4">
+        <h2 class="h6 fw-bold mb-3">Détail par locus</h2>
+        <div class="table-responsive">
+          <table class="table table-ink align-middle mb-0">
+            <thead>
+              <tr><th>Locus</th><th>Profil A</th><th>Profil B</th><th>Statut</th><th class="text-end">log₁₀(LR)</th><th style="width:140px">Contribution</th></tr>
+            </thead>
+            <tbody>
+            {% for r in rows %}
+              <tr>
+                <td class="fw-semibold">{{ r.locus.nom }}</td>
+                <td class="mono small">{{ r.allele_a }}</td>
+                <td class="mono small">{{ r.allele_b }}</td>
+                <td>
+                  {% set st = r.statut %}
+                  <span class="badge {{ 'bg-success-subtle text-success' if st=='concordant' else ('bg-info-subtle text-info' if st=='compatible' else ('bg-danger-subtle text-danger' if st=='divergent' else ('bg-warning-subtle text-warning' if st=='mixte' else 'bg-secondary-subtle text-secondary'))) }}">
+                    {{ status_fr.get(st, st) }}
+                  </span>
+                </td>
+                <td class="text-end mono">{{ "%.4f"|format(r.log10_lr|float) }}</td>
+                <td>
+                  {% set v = r.log10_lr|float %}
+                  {% set pct = (v / max_abs * 50) if max_abs else 0 %}
+                  <div class="lr-bar">
+                    {% if v >= 0 %}
+                    <div class="pos" style="width: {{ pct }}%"></div>
+                    {% else %}
+                    <div class="neg" style="width: {{ -pct }}%"></div>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="small muted mt-3 mb-0">
+          <strong>Lecture :</strong> une barre verte vers la droite soutient une origine commune ; une barre rouge vers la gauche indique une incohérence.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-soft p-4 mt-4">
+    <h2 class="h6 fw-bold mb-2">Limites scientifiques</h2>
+    <p class="small muted mb-0">
+      Ce résultat repose sur des fréquences alléliques de population ({{ analyse.population }}) et sur une
+      hypothèse d'indépendance des loci. Il ne tient pas compte des mutations, de la stutter, ni des
+      artefacts de laboratoire au-delà des règles implémentées. La probabilité a posteriori suppose un
+      prior de 50/50. Ce rapport est un démonstrateur pédagogique sur données synthétiques/publiques :
+      il ne constitue pas une expertise judiciaire.
+    </p>
+  </div>
+</div>
+{% endblock %}

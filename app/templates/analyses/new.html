@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Nouvelle analyse — CELL-ID AI{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-head">
+    <span class="eyebrow">Comparaison</span>
+    <h1 class="mt-2 mb-1">Nouvelle analyse</h1>
+    <p class="muted mb-0">Sélectionnez deux profils STR à comparer. Le calcul utilise le rapport de vraisemblance de Balding–Nichols.</p>
+  </div>
+
+  <div class="row g-4 mt-1">
+    <div class="col-lg-8">
+      <form method="post" action="/analyses" class="card-soft p-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Profil A *</label>
+            <select class="form-select" name="profil_a" required>
+              <option value="">Choisir…</option>
+              {% for p in profils %}
+              <option value="{{ p.id }}" {{ 'selected' if selected_a == p.id }}>
+                #{{ "%04d"|format(p.id) }} — {{ p.nom }} ({{ p.echantillon.individu.code_anonyme }})
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Profil B *</label>
+            <select class="form-select" name="profil_b" required>
+              <option value="">Choisir…</option>
+              {% for p in profils %}
+              <option value="{{ p.id }}" {{ 'selected' if selected_b == p.id }}>
+                #{{ "%04d"|format(p.id) }} — {{ p.nom }} ({{ p.echantillon.individu.code_anonyme }})
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Population de fréquences</label>
+            <select class="form-select" name="population">
+              {% for pop in populations %}
+              <option value="{{ pop }}" {{ 'selected' if pop == default_population }}>{{ pop }}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">Les fréquences influencent le rapport de vraisemblance.</div>
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+          <button class="btn btn-accent px-4" type="submit">Lancer l'analyse</button>
+          <a class="btn btn-outline-secondary" href="/analyses">Annuler</a>
+        </div>
+      </form>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card-soft p-4">
+        <h2 class="h6 fw-bold mb-3">Avant de lancer</h2>
+        <ul class="list-check small muted">
+          <li>Les deux profils doivent être issus d'analyses STR sur les mêmes loci.</li>
+          <li>Le résultat n'est pas une preuve absolue : c'est un score probabiliste.</li>
+          <li>Un résultat « insuffisant » est normal si moins de 8 loci sont lisibles.</li>
+          <li>La population de référence doit correspondre à la population étudiée.</li>
+        </ul>
+        <hr>
+        <p class="small muted mb-0">Vous n'avez pas de profils ?
+          <a href="/profiles/new">Créer un profil</a>.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

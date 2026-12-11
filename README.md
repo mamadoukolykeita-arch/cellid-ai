@@ -1,0 +1,224 @@
+# CELL-ID AI
+
+**Plateforme de vérification de concordance génétique entre profils STR.**
+Projet de soutenance — bio-informatique, base de données MySQL et module d'apprentissage automatique.
+
+[![CI](https://github.com/mamadoukolykeita-arch/cellid-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/mamadoukolykeita-arch/cellid-ai/actions/workflows/ci.yml)
+
+> Démonstrateur pédagogique. Les profils sont synthétiques, générés à partir de fréquences
+> alléliques publiques. Aucune donnée personnelle réelle n'est utilisée. Ce logiciel ne
+> constitue pas une expertise judiciaire.
+
+---
+
+## 1. Ce que fait l'application
+
+- **Comptes et sessions** : inscription, connexion, mots de passe hachés (scrypt), CSRF.
+- **Profils STR** : saisie des 20 loci CODIS, validation, qualité de lecture, recherche.
+- **Analyses** : comparaison de deux profils, statut par locus, rapport de vraisemblance
+  (Balding–Nichols, θ = 0,01), verdict, anomalies, **module IA** (forêt aléatoire).
+- **Rapport PDF** : export d'une analyse complète avec détail par locus et limites.
+- **API JSON** documentée automatiquement sur `/docs`.
+- **Base MySQL** réelle : 11 tables, contraintes, index, journal d'audit.
+
+## 2. Stack
+
+| Couche | Technologie |
+|---|---|
+| Web | FastAPI, Jinja2, Bootstrap 5 |
+| Base | MySQL 8+ (SQLAlchemy 2, PyMySQL) |
+| Science | NumPy, scikit-learn, joblib |
+| Rapports | ReportLab |
+| Tests | pytest, httpx / TestClient |
+
+## 3. Démarrage rapide (macOS)
+
+```bash
+# 1. MySQL (une seule fois)
+brew install mysql
+brew services start mysql
+mysql -u root -e "CREATE DATABASE IF NOT EXISTS cell_id_ai CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS 'cellid_app'@'localhost' IDENTIFIED BY 'cellid_app_2026';
+GRANT ALL PRIVILEGES ON cell_id_ai.* TO 'cellid_app'@'localhost'; FLUSH PRIVILEGES;"
+
+# 2. Environnement Python
+cd CELLID-AI
+python3.13 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# 3. Configuration
+cp .env.example .env      # adapter si besoin
+
+# 4. Base + fréquences réelles + démo
+python scripts/init_db.py
+
+# 5. Lancer
+uvicorn app.main:app --reload
+```
+
+Ouvrir <http://127.0.0.1:8000>.
+
+**Compte de démonstration :** `demo@cellid.ai` / `demo1234`
+
+## 4. Pages
+
+| URL | Description |
+|---|---|
+| `/` | Présentation publique |
+| `/login`, `/register` | Authentification |
+| `/dashboard` | Statistiques, analyses récentes |
+| `/profiles` | Liste et recherche des profils |
+| `/profiles/new` | Saisie d'un profil (20 loci) |
+| `/profiles/{id}` | Détail et qualité d'un profil |
+| `/analyses` | Historique |
+| `/analyses/new` | Comparer deux profils |
+| `/analyses/{id}` | Verdict, LR, détail par locus, anomalies, IA |
+| `/analyses/{id}/report.pdf` | Rapport PDF |
+| `/docs` | Documentation OpenAPI |
+| `/api/loci`, `/api/populations`, `/api/analyze`, `/api/metrics` | API JSON |
+| `/health` | Sonde de santé |
+
+## 5. Données réelles
+
+Les fréquences alléliques proviennent du package scientifique **norSTR** (CRAN, Magnus Dehli Vigeland) :
+
+- `data/EuropaDB_v2023.txt` → population **Europe (norSTR 2023)**, utilisée par défaut ;
+- `data/NorskDB_v2023.txt` → population **Norvège (norSTR 2023)**, utilisée comme test externe.
+
+Elles couvrent les **20 loci CODIS** et incluent les **microvariants** (9.3, 14.3, 30.2, etc.).
+Les profils de démonstration sont générés à partir de ces fréquences (graine fixée : reproductible).
+
+> Les fichiers sources sont redistribués par le package norSTR (GPL-3). Citer la source dans
+> le mémoire : *Vigeland, M. D. (2023). norSTR: Allele frequencies for 50 forensic STR markers. CRAN.*
+
+## 6. Méthode scientifique
+
+- Rapport de vraisemblance par locus, correction de sous-structure de **Balding–Nichols** (θ = 0,01).
+- Modèle de mutation simple (μ = 0,002) : une divergence contribue **négativement** au LR.
+- Statuts par locus : concordant, compatible (partiel), divergent, mixte, sans donnée.
+- Verdicts : concordance forte, probable, une divergence, lien de parenté, exclusion, mélange,
+  données insuffisantes. Le système peut **refuser de conclure**.
+- Le LR affiché n'est **pas applicable** aux verdicts de parenté ou de mélange : l'interface
+  le signale explicitement.
+
+### Résultats du module IA (fréquences réelles)
+
+Entraînement sur l'Europe, test externe sur la Norvège (`results/metrics_real.json`) :
+
+| Approche | Test interne Europe | Test externe Norvège |
+|---|---|---|
+| Règles | 89,9 % | **90,6 %** |
+| Régression logistique | 99,7 % | 89,7 % |
+| Forêt aléatoire | 99,9 % | 90,1 % |
+
+**Conclusion honnête : sur des fréquences réelles, l'IA n'apporte pas de gain significatif
+par rapport aux règles.** Le chiffre de 99,9 % est circulaire (même simulateur) et ne doit pas
+être présenté comme une performance. L'IA est conservée comme indicateur d'incertitude
+expérimental, pas comme décisionnaire. C'est un résultat scientifique défendable en soutenance.
+
+## 7. Structure
+
+```
+CELLID-AI/
+├── app/
+│   ├── main.py                 # routes FastAPI
+│   ├── models.py               # 11 tables SQLAlchemy
+│   ├── database.py             # moteur + sessions
+│   ├── security.py             # scrypt, sessions, CSRF
+│   ├── services/
+│   │   ├── analysis_service.py # pont base ↔ bio-informatique + IA
+│   │   ├── frequencies.py      # chargement des fréquences
+│   │   ├── reports.py          # PDF ReportLab
+│   │   └── seed.py             # fréquences réelles + profils de démo
+│   ├── templates/              # Jinja2 (pages liées)
+│   └── static/
+├── cellid/                     # cœur scientifique (LR, parse, simulateurs)
+├── data/                       # EuropaDB / NorskDB 2023
+├── db/schema.sql               # DDL MySQL généré
+├── docs/
+│   ├── Cahier_des_charges_CELL-ID_AI.pdf/.docx
+│   ├── Memoire_CELL-ID_AI.pdf/.docx   # mémoire de soutenance (37 pages)
+│   ├── Soutenance_CELL-ID_AI.pptx     # support de présentation (14 diapositives)
+│   ├── DEPLOIEMENT.md          # guide pas à pas
+│   ├── figures/                # figures du mémoire (LR, IA, fréquences, architecture)
+│   └── uml/                    # cas d'usage, classes, séquence, MLD (PNG/SVG/DOT)
+├── results/                    # modèle IA + métriques
+├── scripts/
+│   ├── init_db.py              # création + seed
+│   ├── train_real.py           # entraînement IA sur fréquences réelles
+│   ├── generate_cdc.py         # cahier des charges PDF + DOCX
+│   ├── generate_uml.py         # diagrammes UML
+│   ├── generate_figures.py     # figures du mémoire
+│   ├── generate_memoire.py     # mémoire PDF + DOCX (sommaire paginé)
+│   ├── memoire_content.py      # contenu structuré du mémoire
+│   ├── generate_slides.py      # support de soutenance PPTX
+│   └── export_schema.py        # DDL depuis les modèles
+└── tests/                      # 17 tests (unitaire + intégration)
+```
+
+### Documents
+
+- **Mémoire de soutenance** : `docs/Memoire_CELL-ID_AI.pdf` (37 pages, sommaire et listes
+  paginés, 8 figures, 20 tableaux) et `.docx` modifiable.
+- **Support de soutenance** : `docs/Soutenance_CELL-ID_AI.pptx` (14 diapositives).
+- **Cahier des charges** : `docs/Cahier_des_charges_CELL-ID_AI.pdf` (15 pages, avec annexes UML)
+  et `.docx` modifiable.
+- **Diagrammes UML** : `docs/uml/` (cas d'utilisation, classes, séquence, modèle logique de données).
+- **Guide de déploiement** : `docs/DEPLOIEMENT.md` (local, tunnel, Render, Docker, Railway).
+
+Régénérer les documents :
+
+```bash
+.venv/bin/python scripts/generate_figures.py
+.venv/bin/python scripts/generate_memoire.py
+.venv/bin/python scripts/generate_slides.py
+```
+
+## 8. Tests
+
+```bash
+source .venv/bin/activate
+pytest -q tests
+```
+
+Les tests web utilisent une base **SQLite isolée** (`test_cellid.db`), jamais la base MySQL de démo.
+
+## 9. Déploiement
+
+Le dépôt contient `Procfile`, `render.yaml`, `.github/workflows/ci.yml` et `Dockerfile`.
+Le schéma est portable MySQL **et** PostgreSQL (le pilote est choisi automatiquement à partir
+de `DATABASE_URL`).
+
+### Render — déploiement en un clic (recommandé)
+
+1. Ouvrir <https://render.com/deploy?repo=https://github.com/mamadoukolykeita-arch/cellid-ai>.
+2. Se connecter avec GitHub, valider le Blueprint `render.yaml`.
+3. Render crée le service web **et** la base PostgreSQL, génère `SECRET_KEY` et lance
+   `python scripts/init_db.py` au démarrage (tables + fréquences + compte de démo).
+
+> Si l'offre gratuite PostgreSQL n'est plus disponible sur votre compte, créer une base MySQL
+> gratuite chez Aiven/Railway puis renseigner `DATABASE_URL` (`mysql+pymysql://…`) dans les
+> variables d'environnement Render.
+
+### Docker
+
+```bash
+docker build -t cellid-ai .
+docker run -p 8000:8000 --env-file .env cellid-ai
+```
+
+### Tunnel temporaire (démonstration immédiate)
+
+```bash
+cloudflared tunnel --url http://127.0.0.1:8000
+```
+
+Une URL publique permanente nécessite un compte d'hébergement ; le tunnel s'arrête avec le Mac.
+
+## 10. Limites et éthique
+
+- Données synthétiques et fréquences publiques uniquement ; aucune donnée de laboratoire réelle.
+- Le LR dépend de la population, de la qualité des profils et du modèle de mutation.
+- Pas de déconvolution des mélanges, pas de stutter, pas de seuils analytiques de laboratoire.
+- Ne pas utiliser pour une décision judiciaire ou médicale.

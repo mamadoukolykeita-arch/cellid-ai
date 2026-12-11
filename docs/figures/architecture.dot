@@ -1,0 +1,41 @@
+digraph G {
+  graph [rankdir=LR, fontname="Helvetica", fontsize=10, bgcolor="white", pad="0.25",
+         nodesep="0.4", ranksep="0.7", label="Architecture logique de CELL-ID AI",
+         labelloc=t, fontsize=14, fontcolor="#0B1F1A"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=9,
+        fillcolor="#EEF6F3", color="#0F7B5F", penwidth=1.2];
+  edge [color="#6B7F79", fontname="Helvetica", fontsize=8];
+
+  browser [label="Navigateur\n(interface web)", fillcolor="white"];
+  api [label="FastAPI\napp/main.py\nJinja2 + Bootstrap", fillcolor="#0F7B5F", fontcolor="white"];
+
+  subgraph cluster_services {
+    label="Couche métier";
+    fontsize=9; fontcolor="#6B7F79"; color="#DCE7E3";
+    style="rounded,dashed";
+    sec [label="Sécurité\nscrypt · sessions · CSRF"];
+    ana [label="Service d'analyse\npersistance · verdicts"];
+    rep [label="Rapports\nPDF ReportLab"];
+  }
+
+  subgraph cluster_core {
+    label="Cœur scientifique";
+    fontsize=9; fontcolor="#6B7F79"; color="#DCE7E3";
+    style="rounded,dashed";
+    cellid [label="cellid\nLR · parse · simulation"];
+    ia [label="Modèle IA\nforêt aléatoire"];
+  }
+
+  db [shape=cylinder, label="MySQL 8\n11 tables", fillcolor="white"];
+  data [shape=folder, label="Fréquences réelles\nEuropaDB / NorskDB 2023", fillcolor="white"];
+
+  browser -> api [label="HTTP"];
+  api -> sec;
+  api -> ana;
+  api -> rep;
+  ana -> cellid;
+  ana -> ia;
+  ana -> db [label="SQLAlchemy"];
+  sec -> db;
+  cellid -> data;
+}

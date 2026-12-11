@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}{{ profil.nom }} — CELL-ID AI{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-head d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div>
+      <span class="eyebrow">Profil #{{ "%04d"|format(profil.id) }}</span>
+      <h1 class="mt-2 mb-1">{{ profil.nom }}</h1>
+      <p class="muted mb-0">
+        Code : <span class="mono">{{ profil.echantillon.individu.code_anonyme }}</span>
+        · Tissu : <span class="badge badge-soft">{{ profil.echantillon.type_tissu }}</span>
+        · Origine : {{ profil.echantillon.individu.origine_donnees }}
+      </p>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-accent" href="/analyses/new?a={{ profil.id }}">Analyser ce profil</a>
+      <form method="post" action="/profiles/{{ profil.id }}/delete" onsubmit="return confirm('Supprimer ce profil ?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn-outline-danger" type="submit">Supprimer</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="row g-4 mt-1">
+    <div class="col-lg-4">
+      <div class="card-soft p-4">
+        <h2 class="h6 fw-bold mb-3">Qualité du profil</h2>
+        <div class="stat-value mb-2">{{ "%.1f"|format(quality) }}%</div>
+        <div class="quality-bar mb-3"><span style="width: {{ quality }}%"></span></div>
+        <p class="small muted mb-0">Pourcentage de loci lisibles parmi les 20 loci CODIS. Un profil sous 40 % (moins de 8 loci) est considéré comme insuffisant pour conclure.</p>
+      </div>
+    </div>
+    <div class="col-lg-8">
+      <div class="card-soft p-4">
+        <h2 class="h6 fw-bold mb-3">Génotypes (20 loci)</h2>
+        <div class="table-responsive">
+          <table class="table table-ink align-middle mb-0">
+            <thead><tr><th>Locus</th><th>Allèles</th><th>État</th></tr></thead>
+            <tbody>
+            {% for loc in names %}
+              {% set v = genotype_map.get(loc, '-') %}
+              <tr>
+                <td class="fw-semibold">{{ loc }}</td>
+                <td class="mono">{{ v }}</td>
+                <td>
+                  {% if v == '-' %}
+                    <span class="badge bg-secondary-subtle text-secondary">échec</span>
+                  {% elif v.endswith('/-') %}
+                    <span class="badge bg-warning-subtle text-warning">allèle manquant</span>
+                  {% elif v.count('/') > 1 %}
+                    <span class="badge bg-danger-subtle text-danger">mixte</span>
+                  {% else %}
+                    <span class="badge bg-success-subtle text-success">complet</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

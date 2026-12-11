@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Analyses — CELL-ID AI{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-head d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div>
+      <span class="eyebrow">Résultats</span>
+      <h1 class="mt-2 mb-1">Analyses</h1>
+      <p class="muted mb-0">Historique des comparaisons effectuées.</p>
+    </div>
+    <a class="btn btn-accent" href="/analyses/new">+ Nouvelle analyse</a>
+  </div>
+
+  <div class="card-soft p-3 p-md-4 mt-2">
+    {% if analyses %}
+    <div class="table-responsive">
+      <table class="table table-ink align-middle mb-0">
+        <thead>
+          <tr><th>#</th><th>Date</th><th>Profil A</th><th>Profil B</th><th>Loci</th><th>Divergences</th><th>Verdict</th><th class="text-end">log₁₀(LR)</th><th></th></tr>
+        </thead>
+        <tbody>
+        {% for a in analyses %}
+          <tr>
+            <td class="mono small">#{{ "%04d"|format(a.id) }}</td>
+            <td class="small muted">{{ a.cree_le.strftime('%d/%m/%Y %H:%M') if a.cree_le else '—' }}</td>
+            <td class="small">{{ a.profil_a.nom }}</td>
+            <td class="small">{{ a.profil_b.nom }}</td>
+            <td>{{ a.loci_compares }}</td>
+            <td>{{ a.divergences }}</td>
+            <td><span class="badge badge-verdict bg-{{ verdict_colors.get(a.verdict,'secondary') }}">{{ verdict_fr.get(a.verdict,a.verdict) }}</span></td>
+            <td class="text-end mono">{% if a.verdict in ['strong','probable','one_divergence','exclusion'] %}{{ "%.3f"|format(a.log10_lr|float) }}{% else %}—{% endif %}</td>
+            <td class="text-end"><a class="btn btn-sm btn-outline-dark" href="/analyses/{{ a.id }}">Ouvrir</a></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="icon">📊</div>
+      <p class="mb-3">Aucune analyse enregistrée.</p>
+      <a class="btn btn-accent" href="/analyses/new">Lancer une analyse</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

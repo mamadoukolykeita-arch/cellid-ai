@@ -1,0 +1,39 @@
+digraph G {
+  graph [fontname="Helvetica", fontsize=11, bgcolor="white", pad="0.3", nodesep="0.35", ranksep="0.55"];
+  node  [fontname="Helvetica", fontsize=10, color="#6B7F79"];
+  edge  [fontname="Helvetica", fontsize=9, color="#6B7F79"];
+
+  graph [rankdir=LR, label="CELL-ID AI — Diagramme de cas d'utilisation", labelloc=t, fontsize=15, fontcolor="#0B1F1A"];
+  node [shape=box, style="rounded,filled", fillcolor="#0F7B5F", fontcolor="white", width=2.2];
+  visiteur [label="Visiteur"];
+  utilisateur [label="Utilisateur"];
+  admin [label="Administrateur"];
+
+  node [shape=ellipse, style="filled", fillcolor="#EEF6F3", fontcolor="#0B1F1A", width=3.4, height=0.7];
+  uc01 [label="UC01\nCréer un compte / se connecter"];
+  uc02 [label="UC02\nSaisir un profil STR (20 loci)"];
+  uc03 [label="UC03\nConsulter la qualité d'un profil"];
+  uc04 [label="UC04\nComparer deux profils"];
+  uc05 [label="UC05\nLire le verdict et le détail"];
+  uc06 [label="UC06\nConsulter les anomalies"];
+  uc07 [label="UC07\nExporter le rapport PDF"];
+  uc08 [label="UC08\nConsulter l'historique"];
+  uc09 [label="UC09\nInterroger l'API JSON"];
+  uc10 [label="UC10\nSuperviser les comptes"];
+
+  visiteur -> uc01;
+  utilisateur -> uc01;
+  utilisateur -> uc02;
+  utilisateur -> uc03;
+  utilisateur -> uc04;
+  utilisateur -> uc05;
+  utilisateur -> uc06;
+  utilisateur -> uc07;
+  utilisateur -> uc08;
+  utilisateur -> uc09;
+  admin -> uc10;
+
+  uc04 -> uc05 [style=dashed, arrowhead=open, label="«include»"];
+  uc05 -> uc06 [style=dashed, arrowhead=open, label="«include»"];
+  uc05 -> uc07 [style=dashed, arrowhead=open, label="«extend»"];
+}

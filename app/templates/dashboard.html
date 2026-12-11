@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Tableau de bord — CELL-ID AI{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-head d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div>
+      <span class="eyebrow">Tableau de bord</span>
+      <h1 class="mt-2 mb-1">Bonjour {{ user.nom.split(' ')[0] }}</h1>
+      <p class="muted mb-0">Vue d'ensemble de vos profils, analyses et de la base de fréquences.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-secondary" href="/profiles/new">+ Profil</a>
+      <a class="btn btn-accent" href="/analyses/new">+ Nouvelle analyse</a>
+    </div>
+  </div>
+
+  <div class="row g-3 mt-2">
+    <div class="col-6 col-lg-3">
+      <div class="card-soft stat-card h-100">
+        <div class="stat-value">{{ nb_profils }}</div>
+        <div class="stat-label mt-2">Profils</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card-soft stat-card h-100">
+        <div class="stat-value">{{ nb_analyses }}</div>
+        <div class="stat-label mt-2">Analyses</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card-soft stat-card h-100">
+        <div class="stat-value">{{ nb_loci }}</div>
+        <div class="stat-label mt-2">Loci CODIS</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card-soft stat-card h-100">
+        <div class="stat-value">{{ summary.nb_frequences }}</div>
+        <div class="stat-label mt-2">Fréquences</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mt-1">
+    <div class="col-lg-7">
+      <div class="card-soft p-4 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="h6 fw-bold mb-0">Analyses récentes</h2>
+          <a class="small" href="/analyses">Tout voir →</a>
+        </div>
+        {% if recentes %}
+        <div class="table-responsive">
+          <table class="table table-ink align-middle mb-0">
+            <thead><tr><th>#</th><th>Profils</th><th>Verdict</th><th class="text-end">log₁₀(LR)</th></tr></thead>
+            <tbody>
+            {% for a in recentes %}
+              <tr>
+                <td class="mono small">#{{ "%04d"|format(a.id) }}</td>
+                <td class="small">{{ a.profil_a.nom }}<br><span class="muted">vs {{ a.profil_b.nom }}</span></td>
+                <td>
+                  <span class="badge badge-verdict bg-{{ verdict_colors.get(a.verdict, 'secondary') }}">
+                    {{ verdict_fr.get(a.verdict, a.verdict) }}
+                  </span>
+                </td>
+                <td class="text-end mono">{{ "%.3f"|format(a.log10_lr|float) }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+          <div class="icon">🧪</div>
+          <p class="mb-3">Aucune analyse pour l'instant.</p>
+          <a class="btn btn-accent" href="/analyses/new">Lancer la première analyse</a>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="card-soft p-4 mb-4">
+        <h2 class="h6 fw-bold mb-3">Répartition des verdicts</h2>
+        {% if nb_analyses %}
+          {% for key, label in verdict_fr.items() %}
+            {% set n = dist.get(key, 0) %}
+            {% if n %}
+            <div class="mb-3">
+              <div class="d-flex justify-content-between small mb-1">
+                <span>{{ label }}</span><span class="fw-semibold">{{ n }}</span>
+              </div>
+              <div class="quality-bar"><span style="width: {{ (n / nb_analyses * 100)|round(1) }}%"></span></div>
+            </div>
+            {% endif %}
+          {% endfor %}
+        {% else %}
+          <p class="small muted mb-0">Les verdicts apparaîtront après vos premières analyses.</p>
+        {% endif %}
+      </div>
+
+      <div class="card-soft p-4">
+        <h2 class="h6 fw-bold mb-3">Base de fréquences</h2>
+        <p class="small muted mb-2">Sources réelles chargées :</p>
+        <div class="d-flex flex-wrap gap-2">
+          {% for p in summary.populations %}<span class="badge badge-soft">{{ p }}</span>{% endfor %}
+        </div>
+        <hr>
+        <p class="small muted mb-2">Population utilisée par défaut</p>
+        <div class="fw-semibold small">{{ settings.default_population }}</div>
+        <a class="btn btn-outline-secondary btn-sm mt-3" href="/api/loci">Voir les loci (API)</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+digraph G {
+  graph [fontname="Helvetica", fontsize=11, bgcolor="white", pad="0.3", nodesep="0.35", ranksep="0.55"];
+  node  [fontname="Helvetica", fontsize=10, color="#6B7F79"];
+  edge  [fontname="Helvetica", fontsize=9, color="#6B7F79"];
+
+  graph [rankdir=TB, label="CELL-ID AI — Diagramme de classes", labelloc=t, fontsize=15, fontcolor="#0B1F1A"];
+  node [shape=record, style="filled", fillcolor="white", fontsize=9];
+
+  Utilisateur [label="{Utilisateur|+ id : int\l+ nom : str\l+ email : str\l+ mot_de_passe_hash : str\l+ role : enum\l+ cree_le : datetime\l}"];
+  Individu [label="{Individu|+ id : int\l+ code_anonyme : str\l+ origine_donnees : enum\l+ cree_le : datetime\l}"];
+  Echantillon [label="{Echantillon|+ id : int\l+ type_tissu : enum\l+ date_collecte : date\l}"];
+  Profil [label="{Profil|+ id : int\l+ nom : str\l+ qualite : decimal\l+ cree_le : datetime\l}"];
+  Genotype [label="{Genotype|+ id : int\l+ allele1 : decimal\l+ allele2 : decimal\l+ raw : str\l+ statut : enum\l|+ comparaison()\l}"];
+  Locus [label="{Locus|+ id : int\l+ nom : str\l+ chromosome : int\l+ allele_min : decimal\l+ allele_max : decimal\l}"];
+  Frequence [label="{FrequenceAllelique|+ id : int\l+ allele : decimal\l+ frequence : decimal\l+ population : str\l+ source : str\l}"];
+  Analyse [label="{Analyse|+ id : int\l+ loci_compares : int\l+ divergences : int\l+ log10_lr : decimal\l+ probabilite_posteriori : decimal\l+ verdict : str\l+ classe_ia : str\l+ confiance_ia : decimal\l+ population : str\l|+ executer()\l}"];
+  Resultat [label="{ResultatLocus|+ id : int\l+ statut : enum\l+ allele_a : str\l+ allele_b : str\l+ log10_lr : decimal\l}"];
+  Anomalie [label="{Anomalie|+ id : int\l+ type : enum\l+ gravite : enum\l+ message : str\l}"];
+  Audit [label="{JournalAudit|+ id : bigint\l+ action : str\l+ details : text\l+ date_action : datetime\l}"];
+
+  Utilisateur -> Analyse [label="1..*", arrowhead=none];
+  Utilisateur -> Profil [label="importe", arrowhead=none];
+  Utilisateur -> Audit [label="génère", arrowhead=none];
+  Individu -> Echantillon [label="1..*", arrowhead=none];
+  Echantillon -> Profil [label="1..*", arrowhead=none];
+  Profil -> Genotype [label="1..20", arrowhead=none];
+  Locus -> Genotype [label="1..*", arrowhead=none];
+  Locus -> Frequence [label="1..*", arrowhead=none];
+  Analyse -> Profil [label="A / B", arrowhead=none];
+  Analyse -> Resultat [label="1..20", arrowhead=none];
+  Analyse -> Anomalie [label="0..*", arrowhead=none];
+  Resultat -> Locus [label="1", arrowhead=none];
+}

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}CELL-ID AI{% endblock %}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧬</text></svg>">
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark bg-ink sticky-top">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center gap-2" href="/">
+      <span class="brand-mark">C</span>
+      <span>CELL-ID <span class="text-accent">AI</span></span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="nav">
+      {% if user %}
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item"><a class="nav-link {{ 'active' if request.url.path == '/dashboard' }}" href="/dashboard">Tableau de bord</a></li>
+        <li class="nav-item"><a class="nav-link {{ 'active' if request.url.path.startswith('/profiles') }}" href="/profiles">Profils</a></li>
+        <li class="nav-item"><a class="nav-link {{ 'active' if request.url.path.startswith('/analyses') }}" href="/analyses">Analyses</a></li>
+        <li class="nav-item"><a class="nav-link" href="/docs">API</a></li>
+      </ul>
+      <div class="d-flex align-items-center gap-3">
+        <a class="btn btn-accent btn-sm" href="/analyses/new">Nouvelle analyse</a>
+        <span class="navbar-text small d-none d-lg-inline">Connecté : <strong>{{ user.nom }}</strong></span>
+        <a class="nav-link small" href="/logout">Déconnexion</a>
+      </div>
+      {% else %}
+      <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
+        <li class="nav-item"><a class="nav-link" href="/#science">Science</a></li>
+        <li class="nav-item"><a class="nav-link" href="/#pipeline">Fonctionnement</a></li>
+        <li class="nav-item"><a class="nav-link" href="/docs">API</a></li>
+        <li class="nav-item"><a class="btn btn-outline-light btn-sm" href="/login">Connexion</a></li>
+        <li class="nav-item"><a class="btn btn-accent btn-sm" href="/register">Créer un compte</a></li>
+      </ul>
+      {% endif %}
+    </div>
+  </div>
+</nav>
+
+{% with messages = flash %}
+  {% if messages %}
+  <div class="container mt-3">
+    {% for m in messages %}
+    <div class="alert alert-{{ m.level }} alert-dismissible fade show shadow-sm" role="alert">
+      {{ m.message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endwith %}
+
+<main>
+{% block content %}{% endblock %}
+</main>
+
+<footer class="footer mt-5">
+  <div class="container py-4">
+    <div class="row g-3 align-items-center">
+      <div class="col-md-7">
+        <div class="fw-semibold">CELL-ID AI <span class="text-muted">v{{ settings.app_version }}</span></div>
+        <div class="small text-muted">Démonstrateur pédagogique sur données synthétiques et fréquences alléliques publiques. Ne constitue pas une expertise judiciaire.</div>
+      </div>
+      <div class="col-md-5 text-md-end small">
+        <a href="/health">Santé</a> · <a href="/docs">Documentation API</a> · <a href="/api/metrics">Métriques</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Nouveau profil — CELL-ID AI{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-head">
+    <span class="eyebrow">Import</span>
+    <h1 class="mt-2 mb-1">Nouveau profil</h1>
+    <p class="muted mb-0">Saisissez les allèles observés. Format : <span class="mono">13/15</span>, homozygote <span class="mono">14/14</span>, allèle manquant <span class="mono">13/-</span>, échec <span class="mono">-</span>.</p>
+  </div>
+
+  <form method="post" action="/profiles" class="mt-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="card-soft p-4 mb-4">
+      <h2 class="h6 fw-bold mb-3">1 · Identification</h2>
+      <div class="row g-3">
+        <div class="col-md-3">
+          <label class="form-label small fw-semibold">Code anonyme *</label>
+          <input class="form-control" name="code_anonyme" placeholder="SUBJ-001" required>
+          <div class="form-text">Ne jamais saisir de nom réel.</div>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Nom du profil *</label>
+          <input class="form-control" name="nom" placeholder="Sujet A — joue" required>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold">Type de tissu</label>
+          <select class="form-select" name="type_tissu">
+            {% for t in ["joue","sang","salive","peau","cheveu","autre"] %}
+            <option value="{{ t }}">{{ t }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small fw-semibold">Origine des données</label>
+          <select class="form-select" name="origine">
+            <option value="synthetique">Synthétique</option>
+            <option value="public">Public</option>
+            <option value="laboratoire_autorise">Laboratoire autorisé</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-soft p-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <h2 class="h6 fw-bold mb-0">2 · Génotype (20 loci CODIS)</h2>
+          <div class="small muted">Laissez vide ou <span class="mono">-</span> si le locus n'est pas lisible.</div>
+        </div>
+        <a class="btn btn-outline-secondary btn-sm" href="/profiles/new?demo=1">Pré-remplir aléatoirement</a>
+      </div>
+      <div class="row g-2">
+        {% for name in names %}
+        <div class="col-6 col-md-4 col-lg-3">
+          <div class="locus-card">
+            <label for="loc_{{ name }}">{{ name }}</label>
+            <input class="form-control locus-input" id="loc_{{ name }}" name="loc_{{ name }}"
+                   value="{{ prefill[name] if prefill else '' }}" placeholder="13/15" autocomplete="off">
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="d-flex flex-wrap gap-2 mt-4">
+        <button class="btn btn-accent px-4" type="submit">Enregistrer le profil</button>
+        <a class="btn btn-outline-secondary" href="/profiles">Annuler</a>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}CELL-ID AI — Concordance génétique STR{% endblock %}
+{% block content %}
+
+<section class="hero">
+  <div class="container position-relative">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <span class="eyebrow">Bio-informatique · STR · Intelligence artificielle</span>
+        <h1 class="display-4 mt-3 mb-3">Deux profils.<br>Une réponse<br><span class="text-accent">scientifiquement honnête.</span></h1>
+        <p class="lead mb-4">
+          CELL-ID AI compare deux profils génétiques STR et évalue la probabilité qu'ils
+          proviennent d'une même origine. Il ne prélève rien, ne séquence rien : il analyse
+          les données produites par le laboratoire, calcule un rapport de vraisemblance et
+          signale ses propres limites.
+        </p>
+        <div class="d-flex flex-wrap gap-2">
+          <a class="btn btn-accent btn-lg px-4" href="/register">Créer un compte</a>
+          <a class="btn btn-outline-light btn-lg px-4" href="/login">Se connecter</a>
+        </div>
+        <div class="mt-4 small text-white-50">
+          Compte de démonstration : <span class="kbd text-dark">demo@cellid.ai</span>
+          <span class="mx-1">/</span> <span class="kbd text-dark">demo1234</span>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="hero-card p-4 p-md-5">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="small text-white-50 text-uppercase" style="letter-spacing:.12em">Analyse #0042</span>
+            <span class="pill" style="background:rgba(46,230,166,.15);color:#b9ffe4">Concordance forte</span>
+          </div>
+          <div class="mb-3">
+            <div class="small text-white-50 mb-2">Loci CODIS comparés</div>
+            <div class="d-flex flex-wrap gap-2">
+              {% for l in ["D3S1358","vWA","FGA","D8S1179","D21S11","D18S51","D5S818","D13S317"] %}
+              <span class="locus-pill">{{ l }}</span>
+              {% endfor %}
+              <span class="locus-pill">+12</span>
+            </div>
+          </div>
+          <hr style="border-color:rgba(255,255,255,.12)">
+          <div class="row text-center">
+            <div class="col-4">
+              <div class="display-6 fw-bold text-accent">20</div>
+              <div class="small text-white-50">loci lus</div>
+            </div>
+            <div class="col-4">
+              <div class="display-6 fw-bold text-accent">0</div>
+              <div class="small text-white-50">divergence</div>
+            </div>
+            <div class="col-4">
+              <div class="display-6 fw-bold text-accent">10⁹</div>
+              <div class="small text-white-50">log₁₀(LR)</div>
+            </div>
+          </div>
+          <div class="mt-3 small text-white-50">
+            ⚠ Rapport indicatif calculé sur des fréquences alléliques publiques (norSTR 2023).
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="science">
+  <div class="container">
+    <div class="row g-4 align-items-end mb-4">
+      <div class="col-lg-7">
+        <span class="eyebrow">Comprendre</span>
+        <h2 class="section-title display-6 mt-3">Cinq notions, zéro boîte noire</h2>
+      </div>
+      <div class="col-lg-5">
+        <p class="muted mb-0">Le logiciel ne remplace pas le laboratoire. Il formalise le raisonnement
+        qui va de la cellule au profil, puis du profil à la décision.</p>
+      </div>
+    </div>
+    <div class="row g-3">
+      {% for item in [
+        ("La cellule", "Unité fondamentale du vivant. Les cellules nucléées humaines contiennent l'ADN.", "🦠"),
+        ("L'ADN", "Molécule porteuse de l'information génétique, transmise et variable d'un individu à l'autre.", "🧬"),
+        ("Les chromosomes", "46 chromosomes organisés en 23 paires chez la plupart des cellules nucléées.", "🧫"),
+        ("Les marqueurs STR", "Régions répétées de l'ADN dont la longueur varie : excellents marqueurs d'identité.", "📍"),
+        ("Le profil génétique", "Représentation structurée des allèles observés à chaque locus par le laboratoire.", "📋")
+      ] %}
+      <div class="col-md-6 col-lg-4">
+        <div class="card-soft p-4 h-100">
+          <div class="fs-2 mb-2">{{ item[2] }}</div>
+          <h3 class="h6 fw-bold">{{ item[0] }}</h3>
+          <p class="small muted mb-0">{{ item[1] }}</p>
+        </div>
+      </div>
+      {% endfor %}
+      <div class="col-md-6 col-lg-4">
+        <div class="card-soft p-4 h-100" style="background:linear-gradient(135deg,#0b1f1a,#123f34);color:#eaf5f1">
+          <div class="fs-2 mb-2">⚖️</div>
+          <h3 class="h6 fw-bold text-accent">Et la décision ?</h3>
+          <p class="small mb-0" style="color:rgba(234,245,241,.75)">
+            Un rapport de vraisemblance n'est pas une preuve absolue. Il dépend de la population,
+            de la qualité des profils et du prior. Nous l'affichons toujours avec ses limites.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="pipeline" style="background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
+  <div class="container">
+    <span class="eyebrow">Fonctionnement</span>
+    <h2 class="section-title display-6 mt-3 mb-4">De l'import au rapport, en cinq étapes</h2>
+    <div class="row g-3">
+      {% for step in [
+        ("Importation", "Profils autorisés ou synthétiques, au format texte ou saisis locus par locus."),
+        ("Prétraitement", "Vérification des allèles, des plages et de la qualité de lecture."),
+        ("Analyse bio-informatique", "Statut par locus, partage d'allèles, rapport de vraisemblance (θ = 0,01)."),
+        ("Module IA", "Détection d'anomalies et d'incertitudes, comparaison règles / modèles supervisés."),
+        ("Rapport final", "Verdict, détail par locus, anomalies et limites scientifiques, export PDF.")
+      ] %}
+      <div class="col-md-6 col-lg-4">
+        <div class="card-soft p-4 h-100">
+          <div class="d-flex align-items-center gap-3 mb-2">
+            <span class="step-num">{{ loop.index }}</span>
+            <h3 class="h6 fw-bold mb-0">{{ step[0] }}</h3>
+          </div>
+          <p class="small muted mb-0">{{ step[1] }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="row g-4 align-items-center">
+      <div class="col-lg-6">
+        <span class="eyebrow">Transparence</span>
+        <h2 class="section-title display-6 mt-3">Des données réelles, des promesses mesurées</h2>
+        <p class="muted mt-3">
+          Les fréquences alléliques proviennent de bases européennes publiées
+          (package scientifique <strong>norSTR</strong>, EuropaDB / NorskDB 2023) et couvrent
+          les 20 loci CODIS, microvariants inclus. Les profils de démonstration sont synthétiques,
+          générés à partir de ces fréquences : aucune donnée personnelle réelle n'est utilisée.
+        </p>
+        <ul class="list-check mt-3">
+          <li>Rapport de vraisemblance avec correction de sous-structure (Balding–Nichols, θ = 0,01)</li>
+          <li>Validation croisée, test interne et test externe sur un simulateur distinct</li>
+          <li>Comparaison systématique avec un classifieur à règles, sans surpromesse de l'IA</li>
+          <li>Zone « données insuffisantes » : le système peut refuser de conclure</li>
+        </ul>
+      </div>
+      <div class="col-lg-6">
+        <div class="card-soft p-4">
+          <h3 class="h6 fw-bold mb-3">Ce que CELL-ID AI n'est pas</h3>
+          <div class="d-flex gap-3 mb-3">
+            <div class="fs-4">🚫</div>
+            <div class="small muted">Un outil de prélèvement ou de séquençage : il travaille uniquement sur des profils déjà produits.</div>
+          </div>
+          <div class="d-flex gap-3 mb-3">
+            <div class="fs-4">🚫</div>
+            <div class="small muted">Une expertise judiciaire : seuls des laboratoires accrédités ISO/IEC 17025 peuvent conclure sur des données réelles.</div>
+          </div>
+          <div class="d-flex gap-3">
+            <div class="fs-4">🚫</div>
+            <div class="small muted">Une boîte noire : chaque score est décomposé par locus et accompagné de ses hypothèses.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="py-5" style="background:var(--ink)">
+  <div class="container text-center py-3">
+    <h2 class="section-title text-white mb-3">Prêt à tester la plateforme ?</h2>
+    <p class="text-white-50 mb-4">Six profils de démonstration sont déjà chargés : même personne, personne différente, parent-enfant, ADN dégradé et échantillon contaminé.</p>
+    <a class="btn btn-accent btn-lg px-4" href="/login">Ouvrir la démonstration</a>
+  </div>
+</section>
+{% endblock %}
