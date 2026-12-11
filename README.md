@@ -7,6 +7,9 @@ Projet de soutenance — bio-informatique, base de données MySQL et module d'ap
 > alléliques publiques. Aucune donnée personnelle réelle n'est utilisée. Ce logiciel ne
 > constitue pas une expertise judiciaire.
 
+**Dépôt public :** <https://github.com/mamadoukolykeita-arch/cellid-ai>
+**Livraison v1.0.0 :** <https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v1.0.0>
+
 ---
 
 ## 1. Ce que fait l'application
