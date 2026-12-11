@@ -193,6 +193,8 @@ de `DATABASE_URL`).
 
 ### Render — déploiement en un clic (recommandé)
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/mamadoukolykeita-arch/cellid-ai)
+
 1. Ouvrir <https://render.com/deploy?repo=https://github.com/mamadoukolykeita-arch/cellid-ai>.
 2. Se connecter avec GitHub, valider le Blueprint `render.yaml`.
 3. Render crée le service web **et** la base PostgreSQL, génère `SECRET_KEY` et lance

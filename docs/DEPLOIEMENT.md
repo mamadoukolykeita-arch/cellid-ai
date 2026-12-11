@@ -76,11 +76,26 @@ Alternative : `ngrok http 8000`.
 
 ## 3. Hébergement public permanent
 
-Une URL permanente exige **un compte** (Render, Railway, Fly.io…) et **une base MySQL distante**
-(Railway, Aiven, Clever Cloud…). L'application est prête : `Procfile`, `render.yaml` et `Dockerfile`
-sont fournis.
+Une URL permanente exige **un compte** (Render, Railway, Fly.io…). L'application est prête :
+`Procfile`, `render.yaml`, `Dockerfile` et le dépôt GitHub
+<https://github.com/mamadoukolykeita-arch/cellid-ai> sont fournis.
 
-### 3.1 Base MySQL managée
+Le schéma est portable **MySQL et PostgreSQL** : `app/config.py` convertit automatiquement
+`postgres://…` en `postgresql+psycopg://…`.
+
+### 3.1 Render — Blueprint en un clic (recommandé)
+
+1. Ouvrir <https://render.com/deploy?repo=https://github.com/mamadoukolykeita-arch/cellid-ai>.
+2. Se connecter avec GitHub et valider le Blueprint.
+3. `render.yaml` crée le service web **et** la base PostgreSQL, génère `SECRET_KEY`, puis lance
+   au démarrage `python scripts/init_db.py` (tables + fréquences + compte de démo).
+4. Vérifier `https://<service>.onrender.com/health`, puis se connecter avec
+   `demo@cellid.ai` / `demo1234`.
+
+> Si l'offre PostgreSQL gratuite n'est pas disponible, créer une base MySQL chez Aiven/Railway
+> et renseigner `DATABASE_URL` au format `mysql+pymysql://…`.
+
+### 3.2 Base managée manuelle (MySQL)
 
 1. Créer une base MySQL chez Railway / Aiven / Clever Cloud.
 2. Récupérer l'URL de connexion, par exemple :
@@ -93,22 +108,6 @@ sont fournis.
 export DATABASE_URL="mysql+pymysql://user:pass@host:3306/defaultdb?charset=utf8mb4"
 python scripts/init_db.py
 ```
-
-### 3.2 Render (exemple)
-
-1. Pousser le projet sur GitHub.
-2. Render → **New → Web Service** → sélectionner le dépôt.
-3. Paramètres détectés depuis `render.yaml` :
-   - Build : `pip install -r requirements.txt`
-   - Start : `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-   - Python : 3.13
-4. Variables d'environnement :
-   | Clé | Valeur |
-   |---|---|
-   | `SECRET_KEY` | généré automatiquement par `render.yaml` |
-   | `DATABASE_URL` | URL MySQL convertie (secret) |
-   | `DEFAULT_POPULATION` | `Europe (norSTR 2023)` |
-5. Déployer, puis vérifier `https://<service>.onrender.com/health`.
 
 > Le plan gratuit de Render met le service en veille après inactivité : le premier chargement
 > peut prendre 30–60 s. Prévoir un réveil avant la soutenance.
