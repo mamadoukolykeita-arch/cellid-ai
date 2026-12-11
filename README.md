@@ -3,8 +3,6 @@
 **Plateforme de vérification de concordance génétique entre profils STR.**
 Projet de soutenance — bio-informatique, base de données MySQL et module d'apprentissage automatique.
 
-[![CI](https://github.com/mamadoukolykeita-arch/cellid-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/mamadoukolykeita-arch/cellid-ai/actions/workflows/ci.yml)
-
 > Démonstrateur pédagogique. Les profils sont synthétiques, générés à partir de fréquences
 > alléliques publiques. Aucune donnée personnelle réelle n'est utilisée. Ce logiciel ne
 > constitue pas une expertise judiciaire.
@@ -186,7 +184,7 @@ Les tests web utilisent une base **SQLite isolée** (`test_cellid.db`), jamais l
 
 ## 9. Déploiement
 
-Le dépôt contient `Procfile`, `render.yaml`, `.github/workflows/ci.yml` et `Dockerfile`.
+Le dépôt contient `Procfile`, `render.yaml` et `Dockerfile`. Les 17 tests se lancent avec `pytest -q tests`.
 Le schéma est portable MySQL **et** PostgreSQL (le pilote est choisi automatiquement à partir
 de `DATABASE_URL`).
 
