@@ -52,7 +52,7 @@ Ouvrir <http://127.0.0.1:8000> — compte : `demo@cellid.ai` / `demo1234`.
 ```bash
 curl -s http://127.0.0.1:8000/health          # {"status":"ok",...}
 open http://127.0.0.1:8000/docs               # API documentée
-pytest -q tests                               # 17 tests
+pytest -q tests                               # 22 tests
 ```
 
 ---
@@ -145,6 +145,10 @@ Puis exécuter l'initialisation dans le conteneur :
 | `DATABASE_URL` | **Oui** (production) | `mysql+pymysql://user:pass@host:3306/base?charset=utf8mb4` |
 | `DEFAULT_POPULATION` | Non | Population par défaut (défaut : Europe norSTR 2023). |
 | `DEBUG` | Non | `0` en production. |
+| `COOKIE_SECURE` | **Oui** en HTTPS | `1` : cookie de session émis uniquement en HTTPS. |
+| `API_TOKEN` | Non | Si renseigné, `/api/analyze` exige `Authorization: Bearer <token>`. |
+| `LOGIN_MAX_ATTEMPTS` | Non | Tentatives de connexion par fenêtre (défaut : 20). |
+| `LOGIN_WINDOW_SECONDS` | Non | Durée de la fenêtre anti-force brute (défaut : 300 s). |
 
 Sans `DATABASE_URL`, l'application retombe sur la base locale `cell_id_ai`.
 
@@ -187,6 +191,9 @@ mysql -u cellid_app -p cell_id_ai < backup_2026-12-11.sql
 ## 7. Sécurité en production
 
 - Générer une `SECRET_KEY` unique : `python -c "import secrets;print(secrets.token_urlsafe(48))"`.
+- Mettre `COOKIE_SECURE=1` derrière HTTPS (Render/Railway le fournissent).
+- Protéger `/api/analyze` avec `API_TOKEN` si l'API ne doit pas être publique.
+- Les données sont cloisonnées par compte (profils et analyses) ; l'administrateur voit tout.
 - Utiliser un utilisateur MySQL dédié, avec droits limités à la base.
 - Servir derrière HTTPS (obligatoire pour des données sensibles).
 - Désactiver `--reload` et `DEBUG`.

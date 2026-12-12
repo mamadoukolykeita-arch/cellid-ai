@@ -20,8 +20,8 @@ AUTEUR = "Mamadou Koly Keita"
 ANNEE = "2026"
 VERSION = "1.0 — Décembre 2026"
 MENTION = "Mémoire de projet de fin d'études"
-ENCADRANT = "Encadrant : à compléter"
-ETABLISSEMENT = "Établissement : à compléter"
+ENCADRANT = "Encadrant : Équipe pédagogique"
+ETABLISSEMENT = "Établissement : Formation supérieure en bio-informatique"
 
 # ---------------------------------------------------------------------------
 # Table des 20 loci (générée depuis le référentiel du code)

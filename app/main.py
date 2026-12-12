@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import json
 import re
+import threading
+import time
+from collections import deque
 from contextlib import asynccontextmanager
 from datetime import datetime
 
@@ -10,7 +13,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import func, select
+from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session, selectinload
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -31,12 +34,13 @@ from .models import (
     Utilisateur,
 )
 from .security import (
+    authenticate,
     check_csrf,
     csrf_token,
     get_current_user,
     hash_password,
+    require_api_token,
     require_user,
-    verify_password,
 )
 from .services.analysis_service import (
     VERDICT_COLORS,
@@ -77,10 +81,62 @@ app.add_middleware(
     session_cookie=settings.session_cookie,
     max_age=14 * 24 * 3600,
     same_site="lax",
-    https_only=False,
+    https_only=settings.cookie_secure,
 )
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+
+# ---------------------------------------------------------------------------
+# Sécurité transverse : en-têtes, taille de requête, limitation de débit
+# ---------------------------------------------------------------------------
+_RATE_LOCK = threading.Lock()
+_RATE_HITS: dict[str, deque[float]] = {}
+
+CSP = (
+    "default-src 'self'; "
+    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+    "script-src 'self' https://cdn.jsdelivr.net; "
+    "img-src 'self' data:; "
+    "font-src 'self' https://cdn.jsdelivr.net; "
+    "connect-src 'self'; "
+    "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+)
+
+
+def _rate_limited(key: str, limit: int, window: int) -> bool:
+    """Fenêtre glissante en mémoire : True si la limite est dépassée."""
+    now = time.monotonic()
+    with _RATE_LOCK:
+        hits = _RATE_HITS.setdefault(key, deque())
+        while hits and now - hits[0] > window:
+            hits.popleft()
+        if len(hits) >= limit:
+            return True
+        hits.append(now)
+        return False
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "inconnu"
+
+
+@app.middleware("http")
+async def security_middleware(request: Request, call_next):
+    length = request.headers.get("content-length")
+    if length and length.isdigit() and int(length) > settings.max_request_bytes:
+        return JSONResponse({"detail": "Requête trop volumineuse."}, status_code=413)
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    response.headers.setdefault("Content-Security-Policy", CSP)
+    if request.url.scheme == "https":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
 
 
 # ---------------------------------------------------------------------------
@@ -123,6 +179,27 @@ def validate_email(email: str) -> bool:
     return bool(re.fullmatch(r"[^@\s]+@[^@\s]+\.[A-Za-z]{2,}", email or ""))
 
 
+def is_admin(user: Utilisateur) -> bool:
+    return user.role == "administrateur"
+
+
+def own_profiles(user: Utilisateur):
+    """Filtre SQL : un utilisateur ne voit que ses profils, l'admin voit tout."""
+    return true() if is_admin(user) else Profil.importe_par == user.id
+
+
+def own_analyses(user: Utilisateur):
+    return true() if is_admin(user) else Analyse.utilisateur_id == user.id
+
+
+def can_access_profile(profil: Profil, user: Utilisateur) -> bool:
+    return is_admin(user) or profil.importe_par == user.id
+
+
+def can_access_analysis(analyse: Analyse, user: Utilisateur) -> bool:
+    return is_admin(user) or analyse.utilisateur_id == user.id
+
+
 # ---------------------------------------------------------------------------
 # Pages publiques
 # ---------------------------------------------------------------------------
@@ -145,13 +222,18 @@ def login_page(request: Request, db: Session = Depends(get_db)):
 async def login(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     check_csrf(request, form.get("csrf_token"))
+    if _rate_limited(
+        f"login:{_client_ip(request)}", settings.login_max_attempts, settings.login_window_seconds
+    ):
+        flash(request, "Trop de tentatives. Réessayez dans quelques minutes.", "danger")
+        return redirect("/login")
     email = (form.get("email") or "").strip().lower()
     password = form.get("password") or ""
     nxt = form.get("next") or "/dashboard"
     if not nxt.startswith("/"):
         nxt = "/dashboard"
-    user = db.scalar(select(Utilisateur).where(Utilisateur.email == email))
-    if user is None or not verify_password(password, user.mot_de_passe_hash):
+    user = authenticate(db, email, password)
+    if user is None:
         flash(request, "E-mail ou mot de passe incorrect.", "danger")
         return redirect("/login")
     request.session["user_id"] = user.id
@@ -211,17 +293,22 @@ def health():
 # ---------------------------------------------------------------------------
 @app.get("/dashboard", response_class=HTMLResponse)
 def dashboard(request: Request, user: Utilisateur = Depends(require_user), db: Session = Depends(get_db)):
-    nb_profils = db.scalar(select(func.count(Profil.id))) or 0
-    nb_analyses = db.scalar(select(func.count(Analyse.id))) or 0
+    pf = own_profiles(user)
+    af = own_analyses(user)
+    nb_profils = db.scalar(select(func.count(Profil.id)).where(pf)) or 0
+    nb_analyses = db.scalar(select(func.count(Analyse.id)).where(af)) or 0
     nb_loci = db.scalar(select(func.count(Locus.id))) or 0
     recentes = db.scalars(
         select(Analyse)
         .options(selectinload(Analyse.profil_a), selectinload(Analyse.profil_b))
+        .where(af)
         .order_by(Analyse.cree_le.desc())
         .limit(6)
     ).all()
     dist = dict(
-        db.execute(select(Analyse.verdict, func.count(Analyse.id)).group_by(Analyse.verdict)).all()
+        db.execute(
+            select(Analyse.verdict, func.count(Analyse.id)).where(af).group_by(Analyse.verdict)
+        ).all()
     )
     return render(
         request,
@@ -252,6 +339,7 @@ def profiles_list(
             selectinload(Profil.genotypes).selectinload(Genotype.locus),
             selectinload(Profil.echantillon).selectinload(Echantillon.individu),
         )
+        .where(own_profiles(user))
         .order_by(Profil.cree_le.desc())
     )
     if q.strip():
@@ -351,7 +439,7 @@ def profile_detail(
         )
         .where(Profil.id == profil_id)
     )
-    if profil is None:
+    if profil is None or not can_access_profile(profil, user):
         raise HTTPException(404, "Profil introuvable.")
     genotype_map = profile_genotypes(profil)
     return render(
@@ -375,7 +463,7 @@ async def profile_delete(
     form = await request.form()
     check_csrf(request, form.get("csrf_token"))
     profil = db.get(Profil, profil_id)
-    if profil is None:
+    if profil is None or not can_access_profile(profil, user):
         flash(request, "Profil introuvable.", "danger")
         return redirect("/profiles")
     used = db.scalar(
@@ -406,6 +494,7 @@ def analyses_list(
     analyses = db.scalars(
         select(Analyse)
         .options(selectinload(Analyse.profil_a), selectinload(Analyse.profil_b))
+        .where(own_analyses(user))
         .order_by(Analyse.cree_le.desc())
     ).all()
     return render(request, "analyses/list.html", user, analyses=analyses)
@@ -422,6 +511,7 @@ def analysis_new(
     profils = db.scalars(
         select(Profil)
         .options(selectinload(Profil.echantillon).selectinload(Echantillon.individu))
+        .where(own_profiles(user))
         .order_by(Profil.cree_le.desc())
     ).all()
     return render(
@@ -451,11 +541,14 @@ async def analysis_create(
         flash(request, "Sélection de profils invalide.", "danger")
         return redirect("/analyses/new")
     population = form.get("population") or settings.default_population
+    if population not in available_populations(db):
+        flash(request, "Population inconnue.", "danger")
+        return redirect("/analyses/new")
     if a_id == b_id:
         flash(request, "Choisissez deux profils différents.", "danger")
         return redirect("/analyses/new")
     pa, pb = db.get(Profil, a_id), db.get(Profil, b_id)
-    if not pa or not pb:
+    if not pa or not pb or not can_access_profile(pa, user) or not can_access_profile(pb, user):
         flash(request, "Profil introuvable.", "danger")
         return redirect("/analyses/new")
     analyse = run_analysis(db, pa, pb, user.id, population)
@@ -473,7 +566,7 @@ def analysis_detail(
     db: Session = Depends(get_db),
 ):
     analyse = load_analysis(db, analyse_id)
-    if analyse is None:
+    if analyse is None or not can_access_analysis(analyse, user):
         raise HTTPException(404, "Analyse introuvable.")
     rows = sorted(analyse.resultats, key=lambda r: r.locus_id)
     max_abs = max([abs(float(r.log10_lr)) for r in rows] + [1.0])
@@ -502,7 +595,7 @@ def analysis_pdf(
     db: Session = Depends(get_db),
 ):
     analyse = load_analysis(db, analyse_id)
-    if analyse is None:
+    if analyse is None or not can_access_analysis(analyse, user):
         raise HTTPException(404, "Analyse introuvable.")
     pdf = build_analysis_pdf(analyse)
     return Response(
@@ -530,13 +623,24 @@ def api_populations(db: Session = Depends(get_db)):
 
 
 @app.post("/api/analyze")
-async def api_analyze(request: Request, db: Session = Depends(get_db)):
-    payload = await request.json()
+async def api_analyze(
+    request: Request,
+    db: Session = Depends(get_db),
+    _: None = Depends(require_api_token),
+):
+    if _rate_limited(f"api:{_client_ip(request)}", 60, 60):
+        raise HTTPException(429, "Trop de requêtes, réessayez dans une minute.")
+    try:
+        payload = await request.json()
+    except ValueError:
+        raise HTTPException(422, "Corps JSON invalide.") from None
     a = payload.get("profil_a") or []
     b = payload.get("profil_b") or []
     population = payload.get("population") or settings.default_population
     if len(a) != len(NAMES) or len(b) != len(NAMES):
         raise HTTPException(422, f"Fournir exactement {len(NAMES)} valeurs par profil, dans l'ordre des loci.")
+    if population not in available_populations(db):
+        raise HTTPException(422, "Population inconnue.")
     freqs = get_freqs(db, population)
     res = compare(a, b, freqs)
     res.pop("rows", None)
@@ -545,7 +649,16 @@ async def api_analyze(request: Request, db: Session = Depends(get_db)):
 
 @app.get("/api/metrics")
 def api_metrics():
-    path = RESULTS_DIR / "metrics.json"
-    if not path.exists():
-        raise HTTPException(404, "Métriques non générées.")
-    return json.loads(path.read_text(encoding="utf-8"))
+    """Métriques du module IA.
+
+    Priorité à ``metrics_real.json`` (fréquences réelles norSTR, test externe
+    Norvège) ; repli sur ``metrics.json`` pour les anciennes installations.
+    """
+    for name in ("metrics_real.json", "metrics.json"):
+        path = RESULTS_DIR / name
+        if path.exists():
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                data.setdefault("source", name)
+            return data
+    raise HTTPException(404, "Métriques non générées.")

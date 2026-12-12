@@ -16,11 +16,16 @@ Projet de soutenance — bio-informatique, base de données MySQL et module d'ap
 ## 1. Ce que fait l'application
 
 - **Comptes et sessions** : inscription, connexion, mots de passe hachés (scrypt), CSRF.
+- **Cloisonnement des données** : chaque compte ne voit que ses profils et analyses ;
+  un administrateur voit l'ensemble. Toute tentative d'accès croisé renvoie 404.
 - **Profils STR** : saisie des 20 loci CODIS, validation, qualité de lecture, recherche.
 - **Analyses** : comparaison de deux profils, statut par locus, rapport de vraisemblance
   (Balding–Nichols, θ = 0,01), verdict, anomalies, **module IA** (forêt aléatoire).
 - **Rapport PDF** : export d'une analyse complète avec détail par locus et limites.
-- **API JSON** documentée automatiquement sur `/docs`.
+- **API JSON** documentée automatiquement sur `/docs`. `/api/analyze` peut être protégée
+  par un jeton Bearer (`API_TOKEN`).
+- **Sécurité transverse** : en-têtes CSP/HSTS, limite de taille des requêtes, limitation des
+  tentatives de connexion, cookie `Secure` en production (`COOKIE_SECURE=1`).
 - **Base MySQL** réelle : 11 tables, contraintes, index, journal d'audit.
 
 ## 2. Stack
@@ -80,6 +85,10 @@ Ouvrir <http://127.0.0.1:8000>.
 | `/docs` | Documentation OpenAPI |
 | `/api/loci`, `/api/populations`, `/api/analyze`, `/api/metrics` | API JSON |
 | `/health` | Sonde de santé |
+
+> `/api/metrics` sert les métriques réelles (`results/metrics_real.json`, avec le champ
+> `source`). `/api/analyze` reste public par défaut ; renseigner `API_TOKEN` pour exiger
+> l'en-tête `Authorization: Bearer <token>`.
 
 ## 5. Données réelles
 
@@ -156,7 +165,7 @@ CELLID-AI/
 │   ├── memoire_content.py      # contenu structuré du mémoire
 │   ├── generate_slides.py      # support de soutenance PPTX
 │   └── export_schema.py        # DDL depuis les modèles
-└── tests/                      # 17 tests (unitaire + intégration)
+└── tests/                      # 22 tests (unitaire + intégration)
 ```
 
 ### Documents
@@ -188,7 +197,7 @@ Les tests web utilisent une base **SQLite isolée** (`test_cellid.db`), jamais l
 
 ## 9. Déploiement
 
-Le dépôt contient `Procfile`, `render.yaml` et `Dockerfile`. Les 17 tests se lancent avec `pytest -q tests`.
+Le dépôt contient `Procfile`, `render.yaml` et `Dockerfile`. Les 22 tests se lancent avec `pytest -q tests`.
 Le schéma est portable MySQL **et** PostgreSQL (le pilote est choisi automatiquement à partir
 de `DATABASE_URL`).
 
@@ -226,3 +235,10 @@ Une URL publique permanente nécessite un compte d'hébergement ; le tunnel s'ar
 - Le LR dépend de la population, de la qualité des profils et du modèle de mutation.
 - Pas de déconvolution des mélanges, pas de stutter, pas de seuils analytiques de laboratoire.
 - Ne pas utiliser pour une décision judiciaire ou médicale.
+
+## 11. Licence
+
+Code sous licence **MIT** (voir `LICENSE`). Les fréquences alléliques de `data/` proviennent
+du package **norSTR** (GPL-3) et restent soumises à leur licence d'origine ; la citation
+de la source est obligatoire. Les documents (mémoire, cahier des charges, support) sont
+fournis à des fins pédagogiques.

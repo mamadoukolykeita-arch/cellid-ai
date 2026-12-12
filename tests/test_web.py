@@ -132,3 +132,78 @@ def test_full_analysis_flow_and_pdf(client):
     assert pdf.status_code == 200
     assert pdf.headers["content-type"] == "application/pdf"
     assert pdf.content.startswith(b"%PDF")
+
+
+def test_security_headers_present(client):
+    response = client.get("/health")
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert "default-src 'self'" in response.headers["content-security-policy"]
+
+
+def test_metrics_endpoint_exposes_real_dataset(client):
+    response = client.get("/api/metrics")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["source"] == "metrics_real.json"
+    assert "Forêt aléatoire" in body
+    assert body["donnees"]["test_externe"].startswith("Norvège")
+
+
+def test_api_analyze_token_policy(client, monkeypatch):
+    from app.config import settings
+
+    identical = ["13/15"] * 20
+    payload = {"profil_a": identical, "profil_b": identical}
+
+    monkeypatch.setattr(settings, "api_token", "jeton-de-test")
+    assert client.post("/api/analyze", json=payload).status_code == 401
+    refused = client.post("/api/analyze", json=payload, headers={"Authorization": "Bearer faux"})
+    assert refused.status_code == 401
+    allowed = client.post(
+        "/api/analyze", json=payload, headers={"Authorization": "Bearer jeton-de-test"}
+    )
+    assert allowed.status_code == 200
+
+
+def test_user_isolation_between_accounts(client):
+    # Le compte démo (connecté) voit bien ses profils et analyses.
+    _login(client)
+    assert client.get("/profiles/1").status_code == 200
+    assert client.get("/analyses/1").status_code == 200
+
+    # Un nouveau compte ne doit accéder ni aux profils ni aux analyses du démo.
+    client.get("/logout")
+    page = client.get("/register")
+    token = _csrf(page.text)
+    response = client.post(
+        "/register",
+        data={
+            "csrf_token": token,
+            "nom": "Laboratoire intrus",
+            "email": "intrus@cellid.ai",
+            "password": "motdepasse123",
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+
+    assert client.get("/profiles/1").status_code == 404
+    assert client.get("/analyses/1").status_code == 404
+    assert client.get("/analyses/1/report.pdf").status_code == 404
+    listings = client.get("/profiles")
+    assert listings.status_code == 200
+    assert "Sujet A — référence" not in listings.text
+    assert client.get("/api/metrics").status_code == 200  # API publique en lecture
+
+
+def test_api_analyze_rejects_unknown_population_and_bad_json(client):
+    identical = ["13/15"] * 20
+    body = {"profil_a": identical, "profil_b": identical, "population": "Population inconnue"}
+    assert client.post("/api/analyze", json=body).status_code == 422
+    bad = client.post(
+        "/api/analyze",
+        content=b"{ceci n'est pas du json",
+        headers={"Content-Type": "application/json"},
+    )
+    assert bad.status_code == 422
