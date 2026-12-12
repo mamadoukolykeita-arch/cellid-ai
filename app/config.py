@@ -38,7 +38,7 @@ def _normalize_database_url(url: str) -> str:
 
 class Settings:
     app_name = "CELL-ID AI"
-    app_version = "1.0.0"
+    app_version = "1.0.1"
     secret_key = _env("SECRET_KEY", "dev-secret-a-changer-en-production")
     database_url = _normalize_database_url(
         _env(

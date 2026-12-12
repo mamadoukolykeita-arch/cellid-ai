@@ -9,7 +9,7 @@ Projet de soutenance — bio-informatique, base de données MySQL et module d'ap
 
 **Page publique des livrables :** <https://mamadoukolykeita-arch.github.io/cellid-ai/>
 **Dépôt public :** <https://github.com/mamadoukolykeita-arch/cellid-ai>
-**Livraison v1.0.0 :** <https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v1.0.0>
+**Livraison v1.0.1 :** <https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v1.0.1>
 
 ---
 
