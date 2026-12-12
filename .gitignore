@@ -8,3 +8,7 @@ ci_cellid.db
 *.zip
 .pytest_cache/
 ~$*
+desktop/node_modules/
+desktop/renderer/
+desktop/dist/
+desktop/build/icon.iconset/

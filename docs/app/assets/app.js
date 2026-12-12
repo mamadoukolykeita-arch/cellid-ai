@@ -1,0 +1,999 @@
+/* CELL-ID AI — application autonome (PWA).
+ * Tout est local : profils, analyses et modèle vivent dans le navigateur.
+ */
+(function () {
+  "use strict";
+
+  const CD = window.CellID;
+  const KEY = "cellid.pwa.v1";
+  const APP_VERSION = "1.0.2";
+  const view = document.getElementById("view");
+  const toastEl = document.getElementById("toast");
+  const netStatus = document.getElementById("net-status");
+  const crumbEl = document.getElementById("crumb");
+  const statusCounts = document.getElementById("status-counts");
+  const statusMessage = document.getElementById("status-message");
+
+  const state = {
+    frequencies: null,
+    demo: [],
+    model: null,
+    store: null,
+  };
+
+  const isDesktop = /electron/i.test(navigator.userAgent);
+
+  /* ------------------------------------------------------------------ */
+  /* Utilitaires                                                         */
+  /* ------------------------------------------------------------------ */
+  const esc = (value) =>
+    String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+  function toast(message) {
+    toastEl.textContent = message;
+    toastEl.classList.add("show");
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => toastEl.classList.remove("show"), 2800);
+  }
+
+  function fmtDate(iso) {
+    try {
+      return new Date(iso).toLocaleDateString("fr-FR", {
+        day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+      });
+    } catch {
+      return iso;
+    }
+  }
+
+  function fmtLogLR(value) {
+    const v = Number(value) || 0;
+    const sign = v > 0 ? "+" : "";
+    return `${sign}${v.toFixed(2)}`;
+  }
+
+  function lrRatio(value) {
+    const v = Number(value) || 0;
+    if (v > 6 || v < -6) return `10^${v.toFixed(1)}`;
+    const ratio = Math.pow(10, v);
+    return ratio >= 100 ? Math.round(ratio).toLocaleString("fr-FR") : ratio.toFixed(2).replace(".", ",");
+  }
+
+  function pct(value) {
+    return value == null ? "—" : `${Number(value).toFixed(1).replace(".", ",")} %`;
+  }
+
+  function qualityBadge(quality) {
+    const cls = quality >= 90 ? "badge-success" : quality >= 60 ? "badge-warning" : "badge-danger";
+    return `<span class="badge ${cls}">${String(quality).replace(".", ",")} %</span>`;
+  }
+
+  function verdictBadge(code, text) {
+    const color = CD.VERDICT_COLORS[code] || "secondary";
+    return `<span class="badge badge-${color}">${esc(text || CD.VERDICT_FR[code] || code)}</span>`;
+  }
+
+  function statusBadge(status) {
+    const map = {
+      match: "badge-success", partial: "badge-info", mismatch: "badge-danger",
+      mixture: "badge-mixte", nodata: "badge-secondary",
+    };
+    return `<span class="badge ${map[status] || "badge-secondary"}">${esc(CD.STATUS_FR[status] || status)}</span>`;
+  }
+
+  function profileVector(profile) {
+    return CD.NAMES.map((loc) => (profile.genotypes && profile.genotypes[loc]) || "-");
+  }
+
+  function profileQuality(profile) {
+    return CD.quality(profile.genotypes || {});
+  }
+
+  function findProfile(id) {
+    return state.store.profiles.find((p) => p.id === Number(id));
+  }
+
+  function findAnalysis(id) {
+    return state.store.analyses.find((a) => a.id === Number(id));
+  }
+
+  function nextId(list) {
+    return list.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Stockage local                                                      */
+  /* ------------------------------------------------------------------ */
+  function defaultStore() {
+    return { v: 1, seeded: false, profiles: [], analyses: [] };
+  }
+
+  function loadStore() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && Array.isArray(parsed.profiles) && Array.isArray(parsed.analyses)) {
+        state.store = parsed;
+      } else {
+        state.store = defaultStore();
+      }
+    } catch {
+      state.store = defaultStore();
+    }
+  }
+
+  function saveStore() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state.store));
+    } catch (error) {
+      toast("Stockage local saturé : exportez puis supprimez d'anciennes analyses.");
+      console.error(error);
+    }
+  }
+
+  function seedDemo() {
+    if (state.store.seeded) return;
+    state.store.profiles = state.demo.map((item, index) => ({
+      id: index + 1,
+      code: item.code,
+      nom: item.nom,
+      tissu: item.tissu,
+      origine: item.origine,
+      created: new Date(Date.now() - (state.demo.length - index) * 3600 * 1000).toISOString(),
+      demo: true,
+      genotypes: item.genotypes,
+    }));
+    state.store.seeded = true;
+    saveStore();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Navigation                                                          */
+  /* ------------------------------------------------------------------ */
+  function currentRoute() {
+    const hash = (location.hash || "#/dashboard").replace(/^#\/?/, "");
+    const parts = hash.split("/").filter(Boolean);
+    if (!parts.length) return { name: "dashboard" };
+    if (parts[0] === "profiles") {
+      if (parts[1] === "new") return { name: "profile-new" };
+      if (parts[1]) return { name: "profile", id: Number(parts[1]) };
+      return { name: "profiles" };
+    }
+    if (parts[0] === "analyses") {
+      if (parts[1] === "new") return { name: "analysis-new", a: parts[2] ? Number(parts[2]) : null };
+      if (parts[1]) return { name: "analysis", id: Number(parts[1]) };
+      return { name: "analyses" };
+    }
+    if (parts[0] === "data") return { name: "data" };
+    return { name: "dashboard" };
+  }
+
+  function setActiveNav(name) {
+    const map = {
+      dashboard: "dashboard",
+      profiles: "profiles", "profile-new": "profiles", profile: "profiles",
+      analyses: "analyses", "analysis-new": "analyses", analysis: "analyses",
+      data: "data",
+    };
+    document.querySelectorAll("[data-nav]").forEach((link) => {
+      link.classList.toggle("active", link.dataset.nav === map[name]);
+    });
+  }
+
+  function go(path) {
+    if (location.hash === `#${path}`) render();
+    else location.hash = path;
+  }
+
+  function render() {
+    const r = currentRoute();
+    setActiveNav(r.name);
+    updateStatus(r);
+    const renderers = {
+      dashboard: renderDashboard,
+      profiles: renderProfiles,
+      "profile-new": renderProfileForm,
+      profile: () => renderProfile(r.id),
+      analyses: renderAnalyses,
+      "analysis-new": () => renderAnalysisForm(r.a),
+      analysis: () => renderAnalysis(r.id),
+      data: renderData,
+    };
+    (renderers[r.name] || renderDashboard)();
+  }
+
+  function updateStatus(r) {
+    const crumb = {
+      dashboard: "Tableau de bord",
+      profiles: "Profils",
+      "profile-new": "Profils / Nouveau profil",
+      profile: "Profils / Fiche",
+      analyses: "Analyses",
+      "analysis-new": "Analyses / Nouvelle comparaison",
+      analysis: "Analyses / Rapport",
+      data: "Données et paramètres",
+    }[r.name] || "Tableau de bord";
+
+    if (r.name === "profile") {
+      const profile = findProfile(r.id);
+      crumbEl.textContent = profile ? `Profils / ${profile.code}` : "Profils / Introuvable";
+    } else if (r.name === "analysis") {
+      const analysis = findAnalysis(r.id);
+      crumbEl.textContent = analysis ? `Analyses / #${analysis.id}` : "Analyses / Introuvable";
+    } else {
+      crumbEl.textContent = crumb;
+    }
+
+    statusCounts.textContent = `${state.store.profiles.length} profils · ${state.store.analyses.length} analyses`;
+    if (statusMessage) statusMessage.textContent = isDesktop ? "Poste de travail local" : "Session locale";
+  }
+
+  function route() {
+    render();
+    view.scrollTop = 0;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Tableau de bord                                                     */
+  /* ------------------------------------------------------------------ */
+  function renderDashboard() {
+    const profiles = state.store.profiles;
+    const analyses = state.store.analyses;
+    const recent = analyses.slice().sort((a, b) => b.created.localeCompare(a.created)).slice(0, 6);
+    const last = recent[0];
+    const demoA = profiles.find((p) => p.code === "DEMO-A1");
+    const demoB = profiles.find((p) => p.code === "DEMO-B");
+    const demoA2 = profiles.find((p) => p.code === "DEMO-A2");
+    const demoChild = profiles.find((p) => p.code === "DEMO-ENFANT");
+    const demoC = profiles.find((p) => p.code === "DEMO-C");
+    const demoD = profiles.find((p) => p.code === "DEMO-D");
+    const sorted = profiles.slice().sort((a, b) => a.code.localeCompare(b.code));
+    const options = sorted.map((p) => `<option value="${p.id}">${esc(p.code)} — ${esc(p.nom)}</option>`).join("");
+    const second = sorted[1] ? sorted[1].id : (sorted[0] ? sorted[0].id : "");
+
+    const scenarios = [
+      [demoA, demoA2, "Même personne — deux prélèvements"],
+      [demoA, demoB, "Deux personnes différentes"],
+      [demoA, demoChild, "Lien de parenté parent-enfant"],
+      [demoA, demoC, "ADN dégradé (allèles manquants)"],
+      [demoA, demoD, "Échantillon contaminé (mélange)"],
+    ].filter(([a, b]) => a && b);
+
+    view.innerHTML = `
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Vue d'ensemble</p>
+          <h1>Tableau de bord</h1>
+          <p class="lead">Comparaison de profils STR, rapport de vraisemblance et contrôle qualité.
+          Tous les calculs restent sur ce poste.</p>
+        </div>
+        <div class="actions">
+          <a class="btn" href="#/profiles/new">Nouveau profil</a>
+          <a class="btn btn-primary" href="#/analyses/new">Nouvelle analyse</a>
+        </div>
+      </div>
+
+      <section class="grid grid-4 mb-3">
+        <div class="card stat"><span class="stat-icon">▤</span><strong>${profiles.length}</strong><span>profils locaux</span></div>
+        <div class="card stat"><span class="stat-icon">⌁</span><strong>${analyses.length}</strong><span>analyses réalisées</span></div>
+        <div class="card stat"><span class="stat-icon">◎</span><strong>20</strong><span>loci CODIS</span></div>
+        <div class="card stat"><span class="stat-icon">✓</span><strong>${last ? esc((CD.VERDICT_FR[last.result.verdict] || "").split(" ")[0]) : "—"}</strong><span>dernier verdict</span></div>
+      </section>
+
+      <section class="dash-grid">
+        <div class="card">
+          <div class="flex spread mb-2">
+            <h2>Dernières analyses</h2>
+            <a class="small" href="#/analyses">Tout l'historique</a>
+          </div>
+          ${recent.length ? `
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Date</th><th>Profils</th><th>Verdict</th><th class="num">log₁₀ LR</th></tr></thead>
+                <tbody>
+                ${recent.map((a) => `
+                  <tr>
+                    <td class="nowrap small">${esc(fmtDate(a.created))}</td>
+                    <td><a href="#/analyses/${a.id}">${esc(a.a.code)} ↔ ${esc(a.b.code)}</a></td>
+                    <td>${verdictBadge(a.result.verdict)}</td>
+                    <td class="num mono">${fmtLogLR(a.result.log10_lr)}</td>
+                  </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>` : `<div class="empty"><strong>Aucune analyse</strong>
+              Lancez une comparaison pour afficher le verdict et le rapport de vraisemblance.</div>`}
+        </div>
+
+        <div class="dash-side">
+          <div class="card">
+            <h2 class="mb-2">Comparaison rapide</h2>
+            ${profiles.length >= 2 ? `
+              <div class="field mb-2"><label for="quick-a">Profil A</label><select id="quick-a">${options}</select></div>
+              <div class="field mb-3"><label for="quick-b">Profil B</label><select id="quick-b">${options.replace(`value="${second}"`, `value="${second}" selected`)}</select></div>
+              <button class="btn btn-primary" id="quick-run" style="width:100%">Comparer les profils</button>
+            ` : `<p class="small muted mt-0">Deux profils sont nécessaires.</p>
+              <a class="btn" href="#/profiles/new" style="width:100%">Créer un profil</a>`}
+          </div>
+
+          <div class="card">
+            <h2 class="mb-2">Jeux d'essai</h2>
+            ${scenarios.length ? `
+              <div class="scenario-list">
+                ${scenarios.map(([, , label], index) => {
+                  const pair = scenarios[index];
+                  return `<button class="scenario-row" data-a="${pair[0].id}" data-b="${pair[1].id}">
+                    <span>${esc(label)}</span><span class="arrow">→</span></button>`;
+                }).join("")}
+              </div>` : `<p class="small muted mt-0">Profils de démonstration absents.</p>`}
+          </div>
+        </div>
+      </section>
+    `;
+
+    document.querySelectorAll(".scenario-row").forEach((button) => {
+      button.addEventListener("click", () => runAndOpen(Number(button.dataset.a), Number(button.dataset.b)));
+    });
+    const quickRun = document.getElementById("quick-run");
+    if (quickRun) {
+      quickRun.addEventListener("click", () => {
+        const a = Number(document.getElementById("quick-a").value);
+        const b = Number(document.getElementById("quick-b").value);
+        if (a === b) return toast("Choisissez deux profils différents.");
+        runAndOpen(a, b);
+      });
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Profils                                                             */
+  /* ------------------------------------------------------------------ */
+  function renderProfiles() {
+    const profiles = state.store.profiles
+      .slice()
+      .sort((a, b) => b.created.localeCompare(a.created));
+    view.innerHTML = `
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Base locale</p>
+          <h1>Profils STR</h1>
+          <p class="lead">${profiles.length} profil(s) enregistré(s) sur cet appareil. Les profils de démonstration sont synthétiques.</p>
+        </div>
+        <div class="actions">
+          <input id="profile-search" class="field search" type="search" placeholder="Rechercher un code ou un nom…" aria-label="Rechercher un profil">
+          <a class="btn btn-primary" href="#/profiles/new">Nouveau profil</a>
+        </div>
+      </div>
+      <div id="profiles-table"></div>
+    `;
+    const draw = (query = "") => {
+      const q = query.trim().toLowerCase();
+      const filtered = profiles.filter((p) => !q || p.code.toLowerCase().includes(q) || p.nom.toLowerCase().includes(q));
+      const target = document.getElementById("profiles-table");
+      if (!filtered.length) {
+        target.innerHTML = `<div class="card empty"><strong>Aucun profil trouvé</strong>
+          ${q ? "Essayez un autre terme de recherche." : "Créez un profil ou réinitialisez les données de démonstration."}</div>`;
+        return;
+      }
+      target.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Code</th><th>Nom</th><th>Tissu</th><th>Qualité</th><th>Créé le</th><th></th></tr></thead>
+            <tbody>
+            ${filtered.map((p) => `
+              <tr>
+                <td class="mono nowrap">${esc(p.code)} ${p.demo ? '<span class="tag demo">démo</span>' : ""}</td>
+                <td><a href="#/profiles/${p.id}">${esc(p.nom)}</a></td>
+                <td>${esc(p.tissu || "—")}</td>
+                <td>${qualityBadge(profileQuality(p))}</td>
+                <td class="small nowrap">${esc(fmtDate(p.created))}</td>
+                <td class="num nowrap">
+                  <a class="btn btn-ghost btn-sm" href="#/analyses/new/${p.id}">Comparer</a>
+                  <a class="btn btn-light btn-sm" href="#/profiles/${p.id}">Détail</a>
+                </td>
+              </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>`;
+    };
+    draw();
+    document.getElementById("profile-search").addEventListener("input", (event) => draw(event.target.value));
+  }
+
+  function renderProfileForm() {
+    const pop = state.frequencies.populations[state.defaultPopulation];
+    view.innerHTML = `
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Nouveau profil</p>
+          <h1>Saisir 20 loci CODIS</h1>
+          <p class="lead">Format libre : <span class="mono">13/15</span>, homozygote <span class="mono">14</span>,
+          allèle manquant <span class="mono">13/-</span>, locus non lu <span class="mono">-</span>. Les microvariants
+          (<span class="mono">9.3</span>) sont acceptés.</p>
+        </div>
+        <a class="btn btn-ghost" href="#/profiles">Annuler</a>
+      </div>
+      <form id="profile-form" class="card form-card">
+        <div class="form-grid mb-3">
+          <div class="field"><label for="p-code">Code anonyme *</label><input id="p-code" name="code" required maxlength="40" placeholder="LAB-2026-001"></div>
+          <div class="field"><label for="p-nom">Nom du profil *</label><input id="p-nom" name="nom" required maxlength="120" placeholder="Sujet E — référence"></div>
+          <div class="field"><label for="p-tissu">Type de tissu</label>
+            <select id="p-tissu" name="tissu"><option value="joue">Joue</option><option value="sang">Sang</option><option value="trace">Trace</option><option value="autre">Autre</option></select>
+          </div>
+          <div class="field"><label for="p-origine">Origine</label>
+            <select id="p-origine" name="origine"><option value="synthetique">Synthétique</option><option value="controle">Contrôle qualité</option></select>
+          </div>
+          <div class="field"><label for="p-pop">Population de tirage</label>
+            <select id="p-pop">${Object.keys(state.frequencies.populations).map((name) => `<option ${name === state.defaultPopulation ? "selected" : ""}>${esc(name)}</option>`).join("")}</select>
+          </div>
+          <div class="field"><label>Qualité de lecture</label><div class="progress mt-1"><span id="quality-bar" style="width:0%"></span></div><span class="hint" id="quality-text">0 % (0/20 loci renseignés)</span></div>
+        </div>
+        <div class="flex spread mb-2">
+          <h2>Génotypes</h2>
+          <div class="actions">
+            <button type="button" class="btn btn-light btn-sm" id="fill-random">Tirer un profil synthétique</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="clear-loci">Tout vider</button>
+          </div>
+        </div>
+        <div class="loci-grid">
+          ${CD.NAMES.map((loc) => `<div class="locus-input"><label for="loc-${loc}">${loc}</label><input id="loc-${loc}" data-locus="${loc}" inputmode="decimal" placeholder="13/15" autocomplete="off"></div>`).join("")}
+        </div>
+        <div class="actions mt-3">
+          <button class="btn btn-primary btn-lg" type="submit">Enregistrer le profil</button>
+          <a class="btn btn-ghost btn-lg" href="#/profiles">Annuler</a>
+        </div>
+      </form>
+    `;
+
+    const inputs = Array.from(document.querySelectorAll("[data-locus]"));
+    const qualityBar = document.getElementById("quality-bar");
+    const qualityText = document.getElementById("quality-text");
+    const refreshQuality = () => {
+      const genotypes = {};
+      inputs.forEach((input) => { genotypes[input.dataset.locus] = input.value; });
+      const q = CD.quality(genotypes);
+      const count = CD.NAMES.filter((loc) => CD.parse(genotypes[loc]) !== null).length;
+      qualityBar.style.width = `${q}%`;
+      qualityText.textContent = `${String(q).replace(".", ",")} % (${count}/20 loci renseignés)`;
+    };
+    inputs.forEach((input) => input.addEventListener("input", refreshQuality));
+
+    document.getElementById("fill-random").addEventListener("click", () => {
+      const name = document.getElementById("p-pop").value;
+      const freqs = CD.prepareFreqs(state.frequencies.populations[name]);
+      const profile = CD.randomProfile(freqs);
+      inputs.forEach((input) => { input.value = profile[input.dataset.locus] || "-"; });
+      refreshQuality();
+    });
+    document.getElementById("clear-loci").addEventListener("click", () => {
+      inputs.forEach((input) => { input.value = ""; });
+      refreshQuality();
+    });
+
+    document.getElementById("profile-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const code = document.getElementById("p-code").value.trim();
+      const nom = document.getElementById("p-nom").value.trim();
+      const genotypes = {};
+      inputs.forEach((input) => { genotypes[input.dataset.locus] = input.value.trim() || "-"; });
+      const readable = CD.NAMES.some((loc) => CD.parse(genotypes[loc]) !== null);
+      if (!code || !nom) return toast("Le code anonyme et le nom sont obligatoires.");
+      if (!readable) return toast("Renseignez au moins un locus lisible.");
+      if (state.store.profiles.some((p) => p.code.toLowerCase() === code.toLowerCase())) {
+        return toast("Ce code anonyme existe déjà.");
+      }
+      const profile = {
+        id: nextId(state.store.profiles),
+        code, nom,
+        tissu: document.getElementById("p-tissu").value,
+        origine: document.getElementById("p-origine").value,
+        created: new Date().toISOString(),
+        genotypes,
+      };
+      state.store.profiles.push(profile);
+      saveStore();
+      toast(`Profil « ${nom} » enregistré.`);
+      go(`/profiles/${profile.id}`);
+    });
+
+    if (window.matchMedia("(min-width: 820px)").matches) document.getElementById("p-code").focus();
+  }
+
+  function renderProfile(id) {
+    const profile = findProfile(id);
+    if (!profile) return notFound("Profil introuvable.");
+    const quality = profileQuality(profile);
+    view.innerHTML = `
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Profil #${profile.id} ${profile.demo ? "· démonstration" : ""}</p>
+          <h1>${esc(profile.nom)}</h1>
+          <div class="pill-row mt-2">
+            <span class="badge badge-success mono">${esc(profile.code)}</span>
+            <span class="badge">${esc(profile.tissu || "—")}</span>
+            <span class="badge">${esc(profile.origine || "—")}</span>
+            ${qualityBadge(quality)}
+          </div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="#/analyses/new/${profile.id}">Comparer ce profil</a>
+          <button class="btn btn-danger" id="delete-profile">Supprimer</button>
+          <a class="btn btn-ghost" href="#/profiles">Retour</a>
+        </div>
+      </div>
+      <div class="grid grid-2">
+        <div class="card">
+          <h2 class="mb-2">Qualité de lecture</h2>
+          <div class="progress"><span style="width:${quality}%"></span></div>
+          <p class="small muted">${String(quality).replace(".", ",")} % des 20 loci contiennent au moins un allèle lisible.</p>
+          <dl class="kv mt-3">
+            <dt>Créé le</dt><dd>${esc(fmtDate(profile.created))}</dd>
+            <dt>Loci renseignés</dt><dd>${CD.NAMES.filter((loc) => CD.parse(profile.genotypes[loc]) !== null).length} / 20</dd>
+            <dt>Tissu</dt><dd>${esc(profile.tissu || "—")}</dd>
+            <dt>Origine</dt><dd>${esc(profile.origine || "—")}</dd>
+          </dl>
+        </div>
+        <div class="card">
+          <h2 class="mb-2">Profil allélique</h2>
+          <div class="table-wrap">
+            <table class="table-locus">
+              <thead><tr><th>Locus</th><th>Génotype</th><th>Lecture</th></tr></thead>
+              <tbody>
+                ${CD.NAMES.map((loc) => {
+                  const parsed = CD.parse(profile.genotypes[loc]);
+                  return `<tr><td>${loc}</td><td class="mono">${esc(profile.genotypes[loc] || "—")}</td>
+                    <td>${parsed === null ? '<span class="badge badge-secondary">non lu</span>' : parsed.part ? '<span class="badge badge-warning">partiel</span>' : '<span class="badge badge-success">complet</span>'}</td></tr>`;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById("delete-profile").addEventListener("click", () => {
+      const used = state.store.analyses.some((a) => a.a.profileId === profile.id || a.b.profileId === profile.id);
+      if (used) return toast("Suppression impossible : ce profil est utilisé par une analyse.");
+      if (!confirm(`Supprimer définitivement « ${profile.nom} » ?`)) return;
+      state.store.profiles = state.store.profiles.filter((p) => p.id !== profile.id);
+      saveStore();
+      toast("Profil supprimé.");
+      go("/profiles");
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Analyses                                                            */
+  /* ------------------------------------------------------------------ */
+  function renderAnalyses() {
+    const analyses = state.store.analyses.slice().sort((a, b) => b.created.localeCompare(a.created));
+    view.innerHTML = `
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Historique local</p>
+          <h1>Analyses</h1>
+          <p class="lead">${analyses.length} analyse(s) conservée(s) sur cet appareil.</p>
+        </div>
+        <a class="btn btn-primary" href="#/analyses/new">Nouvelle analyse</a>
+      </div>
+      ${analyses.length ? `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>#</th><th>Date</th><th>Profil A</th><th>Profil B</th><th>Verdict</th><th class="num">log₁₀ LR</th><th class="num">Loci</th><th></th></tr></thead>
+            <tbody>
+              ${analyses.map((a) => `
+                <tr>
+                  <td class="mono">${a.id}</td>
+                  <td class="small nowrap">${esc(fmtDate(a.created))}</td>
+                  <td>${esc(a.a.code)}</td>
+                  <td>${esc(a.b.code)}</td>
+                  <td>${verdictBadge(a.result.verdict)}</td>
+                  <td class="num mono">${fmtLogLR(a.result.log10_lr)}</td>
+                  <td class="num">${a.result.n}</td>
+                  <td class="num"><a class="btn btn-light btn-sm" href="#/analyses/${a.id}">Ouvrir</a></td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>` : `<div class="card empty"><strong>Aucune analyse</strong>Lancez votre première comparaison de profils.</div>`}
+    `;
+  }
+
+  function renderAnalysisForm(preselectA) {
+    if (state.store.profiles.length < 2) {
+      view.innerHTML = `<div class="card empty"><strong>Deux profils sont nécessaires</strong>
+        Créez au moins deux profils avant de lancer une analyse.<div class="actions mt-2" style="justify-content:center">
+        <a class="btn btn-primary" href="#/profiles/new">Créer un profil</a></div></div>`;
+      return;
+    }
+    const options = state.store.profiles
+      .slice()
+      .sort((a, b) => a.code.localeCompare(b.code))
+      .map((p) => `<option value="${p.id}" ${Number(preselectA) === p.id ? "selected" : ""}>${esc(p.code)} — ${esc(p.nom)}</option>`)
+      .join("");
+    view.innerHTML = `
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Comparaison</p>
+          <h1>Nouvelle analyse</h1>
+          <p class="lead">Le calcul est effectué localement, sans envoi de données.</p>
+        </div>
+        <a class="btn btn-ghost" href="#/analyses">Annuler</a>
+      </div>
+      <form id="analysis-form" class="card form-card">
+        <div class="form-grid">
+          <div class="field"><label for="a-profile">Profil A</label><select id="a-profile">${options}</select></div>
+          <div class="field"><label for="b-profile">Profil B</label><select id="b-profile">${options}</select></div>
+          <div class="field span-2"><label for="a-population">Population de référence</label>
+            <select id="a-population">${Object.keys(state.frequencies.populations).map((name) => `<option ${name === state.defaultPopulation ? "selected" : ""}>${esc(name)}</option>`).join("")}</select>
+            <span class="hint">Les fréquences conditionnent le rapport de vraisemblance.</span>
+          </div>
+        </div>
+        <div class="notice mt-3">Une divergence n'est pas une preuve d'exclusion absolue : mutation, erreur technique
+        ou dégradation peuvent l'expliquer. Le verdict et le LR sont toujours présentés avec leurs limites.</div>
+        <div class="actions mt-3">
+          <button class="btn btn-primary btn-lg" type="submit">Lancer l'analyse</button>
+          <a class="btn btn-ghost btn-lg" href="#/analyses">Annuler</a>
+        </div>
+      </form>
+    `;
+    const selects = [document.getElementById("a-profile"), document.getElementById("b-profile")];
+    if (selects[0].options.length > 1 && selects[0].value === selects[1].value) selects[1].selectedIndex = 1;
+    document.getElementById("analysis-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const a = Number(selects[0].value);
+      const b = Number(selects[1].value);
+      if (a === b) return toast("Choisissez deux profils différents.");
+      runAndOpen(a, b, document.getElementById("a-population").value);
+    });
+  }
+
+  function runAndOpen(aId, bId, population) {
+    const a = findProfile(aId);
+    const b = findProfile(bId);
+    if (!a || !b) return toast("Profil introuvable.");
+    if (a.id === b.id) return toast("Choisissez deux profils différents.");
+    const pop = population || state.defaultPopulation;
+    const freqs = CD.prepareFreqs(state.frequencies.populations[pop]);
+    const baseline = state.frequencies.baselines[pop];
+    const result = CD.compare(profileVector(a), profileVector(b), freqs, baseline);
+    const ia = CD.predict(result, state.model);
+    const analysis = {
+      id: nextId(state.store.analyses),
+      created: new Date().toISOString(),
+      population: pop,
+      a: { profileId: a.id, code: a.code, nom: a.nom, genotypes: { ...a.genotypes } },
+      b: { profileId: b.id, code: b.code, nom: b.nom, genotypes: { ...b.genotypes } },
+      result,
+      ia,
+      anomalies: CD.anomalies(result),
+    };
+    state.store.analyses.push(analysis);
+    saveStore();
+    go(`/analyses/${analysis.id}`);
+  }
+
+  function renderAnalysis(id) {
+    const analysis = findAnalysis(id);
+    if (!analysis) return notFound("Analyse introuvable.");
+    const r = analysis.result;
+    const color = CD.VERDICT_COLORS[r.verdict] || "secondary";
+    const ia = analysis.ia;
+    const risky = ["kinship", "mixed"].includes(r.verdict);
+    view.innerHTML = `
+      <div class="page-head no-print">
+        <div>
+          <p class="eyebrow">Analyse #${analysis.id} · ${esc(fmtDate(analysis.created))}</p>
+          <h1>${esc(analysis.a.code)} ↔ ${esc(analysis.b.code)}</h1>
+          <p class="lead">${esc(analysis.a.nom)} · ${esc(analysis.b.nom)} · ${esc(analysis.population)}</p>
+        </div>
+        <div class="actions">
+          <button class="btn btn-primary" id="print-report">Rapport PDF</button>
+          <a class="btn btn-light" href="#/analyses/new">Nouvelle analyse</a>
+          <button class="btn btn-danger" id="delete-analysis">Supprimer</button>
+        </div>
+      </div>
+
+      <section class="verdict verdict-${color} mb-3">
+        <p class="eyebrow">Verdict</p>
+        <h1>${esc(CD.VERDICT_FR[r.verdict])}</h1>
+        <div class="verdict-meta">
+          <div class="metric"><strong>${fmtLogLR(r.log10_lr)}</strong><span>log₁₀ LR</span></div>
+          <div class="metric"><strong>${esc(lrRatio(r.log10_lr))}</strong><span>rapport de vraisemblance</span></div>
+          <div class="metric"><strong>${pct(r.posterior_pct)}</strong><span>probabilité a posteriori</span></div>
+          <div class="metric"><strong>${r.n}/20</strong><span>loci comparés</span></div>
+        </div>
+      </section>
+
+      ${risky ? `<div class="notice warn mb-3"><strong>LR non applicable au verdict affiché.</strong>
+        Un lien de parenté ou un mélange ne se résume pas à un rapport de vraisemblance d'identité.
+        Le chiffre est conservé à titre indicatif.</div>` : ""}
+      ${r.verdict === "one_divergence" ? `<div class="notice warn mb-3"><strong>Une divergence unique.</strong>
+        Une mutation (μ = 0,002) ou une erreur technique peut expliquer ce résultat. Le LR élevé plaide pour
+        une origine commune, mais une confirmation est recommandée.</div>` : ""}
+      ${r.verdict === "exclusion" ? `<div class="notice danger mb-3"><strong>Profils non concordants.</strong>
+        Deux divergences ou plus affaiblissent fortement l'hypothèse d'une origine commune. Vérifiez toutefois
+        la qualité des profils et l'absence d'inversion d'échantillons.</div>` : ""}
+
+      <section class="grid grid-3 mb-3">
+        <div class="card">
+          <h2 class="mb-2">Synthèse</h2>
+          <dl class="kv">
+            <dt>Loci comparés</dt><dd>${r.n} / 20</dd>
+            <dt>Concordants</dt><dd>${r.rows.filter((x) => x.status === "match").length}</dd>
+            <dt>Compatibles</dt><dd>${r.partial}</dd>
+            <dt>Divergents</dt><dd>${r.mismatch}</dd>
+            <dt>Mixtes</dt><dd>${r.mixture}</dd>
+            <dt>Sans donnée</dt><dd>${r.nodata}</dd>
+            <dt>Allèles manquants</dt><dd>${(r.dropout_rate * 100).toFixed(1).replace(".", ",")} %</dd>
+            <dt>IBS moyen</dt><dd>${r.mean_ibs == null ? "—" : `${r.mean_ibs.toFixed(3).replace(".", ",")} (z = ${r.z.toFixed(2).replace(".", ",")})`}</dd>
+          </dl>
+        </div>
+        <div class="card">
+          <h2 class="mb-1">Module IA expérimental</h2>
+          <p class="small muted mt-0">Forêt aléatoire (400 arbres), test externe Norvège : 90,1 %.</p>
+          ${ia ? `<div class="ia-card mt-2">
+            <div><div class="ia-score">${esc(ia.label)}</div><div class="small muted">classe prédite</div></div>
+            <div style="min-width:130px"><div class="flex spread small"><span>Confiance</span><strong>${pct(ia.confidence)}</strong></div>
+            <div class="progress mt-1"><span style="width:${ia.confidence}%"></span></div></div>
+          </div>` : `<p class="small muted">Modèle non chargé.</p>`}
+          <div class="notice mt-2 small">Indicateur d'incertitude, <strong>pas un décisionnaire</strong>. Sur fréquences
+          réelles, l'IA n'apporte pas de gain significatif par rapport aux règles.</div>
+        </div>
+        <div class="card">
+          <h2 class="mb-2">Anomalies</h2>
+          ${analysis.anomalies.length ? analysis.anomalies.map((a) => `
+            <div class="anomaly ${esc(a.gravite)}"><span class="dot"></span><div>${esc(a.message)}</div></div>`).join("")
+            : `<p class="small muted">Aucune anomalie détectée.</p>`}
+          <h3 class="mt-3 mb-1">Limites</h3>
+          <ul class="small muted" style="margin:0;padding-left:18px">
+            <li>Pas de déconvolution des mélanges ni de stutter.</li>
+            <li>Fréquences de population, pas de sous-population individuelle.</li>
+            <li>Pas de seuils analytiques de laboratoire.</li>
+          </ul>
+        </div>
+      </section>
+
+      <div class="card">
+        <div class="flex spread mb-2">
+          <h2>Détail par locus</h2>
+          <span class="small muted">Contribution au log₁₀ LR</span>
+        </div>
+        <div class="table-wrap">
+          <table class="table-locus">
+            <thead><tr><th>Locus</th><th>Profil A</th><th>Profil B</th><th>Statut</th><th class="num">log₁₀ LR</th></tr></thead>
+            <tbody>
+              ${r.rows.map((row) => `
+                <tr>
+                  <td>${row.locus}</td>
+                  <td class="mono">${esc(row.A)}</td>
+                  <td class="mono">${esc(row.B)}</td>
+                  <td>${statusBadge(row.status)}</td>
+                  <td class="num mono" style="color:${row.log10_lr > 0 ? "var(--accent)" : row.log10_lr < 0 ? "var(--danger)" : "var(--muted)"}">${fmtLogLR(row.log10_lr)}</td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+        <p class="tiny muted mt-2">Rapport de vraisemblance Balding–Nichols (θ = 0,01), mutation μ = 0,002,
+        fréquence plancher 0,002. Le LR global n'est pas une probabilité de culpabilité.</p>
+      </div>
+
+      <div class="card mt-3 no-print">
+        <div class="flex spread">
+          <div><h2>Conserver une trace</h2><p class="small muted mt-1">Le bouton « Rapport PDF » ouvre l'impression
+          du navigateur : choisissez « Enregistrer au format PDF ».</p></div>
+          <button class="btn btn-primary" id="print-report-2">Imprimer / PDF</button>
+        </div>
+      </div>
+    `;
+    document.getElementById("print-report").addEventListener("click", () => window.print());
+    document.getElementById("print-report-2").addEventListener("click", () => window.print());
+    document.getElementById("delete-analysis").addEventListener("click", () => {
+      if (!confirm(`Supprimer l'analyse #${analysis.id} ?`)) return;
+      state.store.analyses = state.store.analyses.filter((a) => a.id !== analysis.id);
+      saveStore();
+      toast("Analyse supprimée.");
+      go("/analyses");
+    });
+  }
+
+  function notFound(message) {
+    view.innerHTML = `<div class="card empty"><strong>${esc(message)}</strong>
+      <a class="btn btn-primary mt-2" href="#/dashboard">Retour au tableau de bord</a></div>`;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Données                                                             */
+  /* ------------------------------------------------------------------ */
+  function renderData() {
+    const usage = (() => {
+      try { return new Blob([localStorage.getItem(KEY) || ""]).size; } catch { return 0; }
+    })();
+    view.innerHTML = `
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Poste de travail</p>
+          <h1>Données et paramètres</h1>
+          <p class="lead">Profils, analyses et sauvegardes sur cet appareil. Aucun serveur, aucun compte,
+          aucun envoi.</p>
+        </div>
+      </div>
+      <div class="grid grid-2">
+        <div class="card">
+          <h2 class="mb-2">Sauvegarde</h2>
+          <dl class="kv mb-3">
+            <dt>Profils</dt><dd>${state.store.profiles.length}</dd>
+            <dt>Analyses</dt><dd>${state.store.analyses.length}</dd>
+            <dt>Espace utilisé</dt><dd>${(usage / 1024).toFixed(1).replace(".", ",")} Ko</dd>
+            <dt>Version</dt><dd>${APP_VERSION}</dd>
+          </dl>
+          <div class="actions">
+            <button class="btn btn-primary" id="export-data">Exporter mes données</button>
+            <label class="btn btn-light" for="import-file">Importer une sauvegarde</label>
+            <input id="import-file" type="file" accept="application/json,.json" hidden>
+            <button class="btn btn-danger" id="reset-data">Réinitialiser</button>
+          </div>
+          <p class="tiny muted mt-2">L'import remplace les données actuelles après confirmation. Exportez d'abord
+          une sauvegarde.</p>
+        </div>
+        <div class="card">
+          <h2 class="mb-2">Poste de travail</h2>
+          <dl class="kv mb-3">
+            <dt>Mode</dt><dd>${isDesktop ? "Application de bureau" : "Navigateur (PWA)"}</dd>
+            <dt>Version</dt><dd>${APP_VERSION}</dd>
+            <dt>Stockage</dt><dd>local à l'appareil</dd>
+            <dt>Connexion</dt><dd>${navigator.onLine ? "disponible" : "hors ligne"}</dd>
+          </dl>
+          <p class="small muted mt-0">Après le chargement, l'application ne fait aucune requête réseau.
+          Les données ne quittent pas la machine.</p>
+          <div class="actions mt-2">
+            <a class="btn" href="#/dashboard">Retour au tableau de bord</a>
+            ${isDesktop ? "" : `<a class="btn" href="https://github.com/mamadoukolykeita-arch/cellid-ai/releases/latest">Version bureau macOS</a>`}
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="mb-2">Sciences et limites</h2>
+          <ul class="small muted" style="margin:0;padding-left:18px">
+            <li>20 loci CODIS, fréquences publiques norSTR 2023 (Europe, Norvège).</li>
+            <li>LR Balding–Nichols (θ = 0,01), mutation μ = 0,002, fréquence plancher 0,002.</li>
+            <li>Seuil de conclusion : 8 loci minimum ; refus de conclure si données insuffisantes.</li>
+            <li>Forêt aléatoire 400 arbres exportée depuis le modèle Python (mêmes variables).</li>
+            <li>Aucune donnée personnelle réelle ; profils synthétiques uniquement.</li>
+            <li>Pas une expertise judiciaire.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h2 class="mb-2">À propos</h2>
+          <p class="small">CELL-ID AI — Mamadou Koly Keita, 2026. Application autonome dérivée de la
+          plateforme FastAPI/MySQL du projet de soutenance.</p>
+          <p class="small muted">Code source, mémoire, cahier des charges et support :
+          <a href="https://mamadoukolykeita-arch.github.io/cellid-ai/">page des livrables</a>.</p>
+          <p class="tiny muted">Licence MIT pour le code ; fréquences norSTR sous GPL-3, citation obligatoire.</p>
+        </div>
+      </div>
+    `;
+    document.getElementById("export-data").addEventListener("click", exportData);
+    document.getElementById("import-file").addEventListener("change", importData);
+    document.getElementById("reset-data").addEventListener("click", () => {
+      if (!confirm("Effacer tous les profils et analyses de cet appareil, puis restaurer la démo ?")) return;
+      localStorage.removeItem(KEY);
+      state.store = defaultStore();
+      seedDemo();
+      toast("Données réinitialisées.");
+      go("/dashboard");
+    });
+  }
+
+  function exportData() {
+    const payload = {
+      app: "CELL-ID AI",
+      version: APP_VERSION,
+      exportedAt: new Date().toISOString(),
+      profiles: state.store.profiles,
+      analyses: state.store.analyses,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const stamp = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `cellid-sauvegarde-${stamp}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast("Sauvegarde exportée.");
+  }
+
+  function importData(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const payload = JSON.parse(reader.result);
+        if (!Array.isArray(payload.profiles) || !Array.isArray(payload.analyses)) throw new Error("format");
+        if (!confirm(`Remplacer les données actuelles par ${payload.profiles.length} profil(s) et ${payload.analyses.length} analyse(s) ?`)) return;
+        state.store = {
+          v: 1,
+          seeded: true,
+          profiles: payload.profiles.filter((p) => p && p.code && p.genotypes),
+          analyses: payload.analyses.filter((a) => a && a.result && a.a && a.b),
+        };
+        saveStore();
+        toast("Sauvegarde importée.");
+        go("/dashboard");
+      } catch {
+        toast("Fichier invalide : utilisez un export CELL-ID AI.");
+      } finally {
+        event.target.value = "";
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Réseau / mode hors ligne                                            */
+  /* ------------------------------------------------------------------ */
+  function updateNetStatus() {
+    const online = navigator.onLine;
+    netStatus.textContent = online ? "en ligne" : "hors ligne";
+    netStatus.classList.toggle("online", online);
+    netStatus.title = online ? "Connexion disponible" : "Fonctionne hors ligne";
+  }
+
+  async function registerServiceWorker() {
+    if (!("serviceWorker" in navigator)) return;
+    if (location.protocol === "file:") return;
+    try {
+      const registration = await navigator.serviceWorker.register("sw.js");
+      registration.addEventListener("updatefound", () => {
+        const worker = registration.installing;
+        if (worker) worker.addEventListener("statechange", () => {
+          if (worker.state === "installed" && navigator.serviceWorker.controller) {
+            toast("Mise à jour prête : rechargez l'application.");
+          }
+        });
+      });
+    } catch (error) {
+      console.warn("Service worker indisponible", error);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Démarrage                                                           */
+  /* ------------------------------------------------------------------ */
+  async function boot() {
+    try {
+      const [frequencies, demo, model] = await Promise.all([
+        fetch("assets/frequencies.json").then((r) => { if (!r.ok) throw new Error("fréquences"); return r.json(); }),
+        fetch("assets/demo.json").then((r) => { if (!r.ok) throw new Error("démo"); return r.json(); }),
+        fetch("assets/model_rf.json").then((r) => { if (!r.ok) throw new Error("modèle"); return r.json(); }),
+      ]);
+      state.frequencies = frequencies;
+      state.demo = demo;
+      state.model = model;
+      state.defaultPopulation = Object.keys(frequencies.populations).includes("Europe (norSTR 2023)")
+        ? "Europe (norSTR 2023)"
+        : Object.keys(frequencies.populations)[0];
+      loadStore();
+      seedDemo();
+      updateNetStatus();
+      window.addEventListener("online", updateNetStatus);
+      window.addEventListener("offline", updateNetStatus);
+      window.addEventListener("hashchange", route);
+      document.getElementById("app-version").textContent = APP_VERSION;
+      registerServiceWorker();
+      if (!location.hash) location.hash = "#/dashboard";
+      route();
+    } catch (error) {
+      console.error(error);
+      view.innerHTML = `<div class="card empty"><strong>Impossible de charger l'application</strong>
+        <p>Les fichiers de données sont absents ou corrompus. Rechargez la page ; si le problème persiste,
+        réinstallez l'application.</p><p class="tiny muted">${esc(error.message)}</p></div>`;
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", boot);
+})();

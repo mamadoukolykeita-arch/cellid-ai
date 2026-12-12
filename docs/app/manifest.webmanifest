@@ -1,0 +1,23 @@
+{
+  "name": "CELL-ID AI — vérification de profils STR",
+  "short_name": "CELL-ID AI",
+  "description": "Comparaison de profils STR, rapport de vraisemblance et module IA expérimental. Fonctionne hors ligne, sans compte.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#f6f4ee",
+  "theme_color": "#0f3d33",
+  "categories": ["medical", "education", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Nouvelle analyse", "url": "./#/analyses/new", "description": "Comparer deux profils" },
+    { "name": "Nouveau profil", "url": "./#/profiles/new", "description": "Saisir un profil STR" }
+  ]
+}

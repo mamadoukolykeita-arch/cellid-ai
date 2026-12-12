@@ -8,15 +8,19 @@ Projet de soutenance — bio-informatique, base de données MySQL et module d'ap
 > constitue pas une expertise judiciaire.
 
 **Page publique des livrables :** <https://mamadoukolykeita-arch.github.io/cellid-ai/>
+**Application permanente (installable, hors ligne) :** <https://mamadoukolykeita-arch.github.io/cellid-ai/app/>
 **Dépôt public :** <https://github.com/mamadoukolykeita-arch/cellid-ai>
-**Livraison v1.0.1 :** <https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v1.0.1>
+**Livraison v1.0.2 :** <https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v1.0.2>
+
+> Deux façons d'utiliser CELL-ID AI sans serveur : l'application web permanente (PWA) et
+> l'application de bureau macOS. Les deux embarquent le même moteur scientifique et les mêmes
+> données ; elles fonctionnent hors ligne et ne contiennent que des profils synthétiques.
 
 ---
 
 ## 1. Ce que fait l'application
 
-- **Comptes et sessions** : inscription, connexion, mots de passe hachés (scrypt), CSRF.
-- **Cloisonnement des données** : chaque compte ne voit que ses profils et analyses ;
+- **Comptes et sessions** : inscription, connexion, mots de passe hachés (scrypt), CSRF.- **Cloisonnement des données** : chaque compte ne voit que ses profils et analyses ;
   un administrateur voit l'ensemble. Toute tentative d'accès croisé renvoie 404.
 - **Profils STR** : saisie des 20 loci CODIS, validation, qualité de lecture, recherche.
 - **Analyses** : comparaison de deux profils, statut par locus, rapport de vraisemblance
@@ -90,7 +94,21 @@ Ouvrir <http://127.0.0.1:8000>.
 > `source`). `/api/analyze` reste public par défaut ; renseigner `API_TOKEN` pour exiger
 > l'en-tête `Authorization: Bearer <token>`.
 
-## 5. Données réelles
+## 5. Application de bureau et PWA
+
+Deux déclinaisons ne nécessitent ni serveur ni base de données :
+
+- **Application de bureau macOS** (recommandée) : archive `CELL-ID-AI-macOS.zip` de la
+  release — fenêtre native Electron avec barre latérale, tableaux, fiches et rapports ;
+  aucun lien, aucun réseau, données persistées sur le poste.
+- **PWA permanente** : <https://mamadoukolykeita-arch.github.io/cellid-ai/app/> —
+  même interface dans le navigateur, installable, fonctionne hors ligne.
+
+Le moteur JavaScript est un portage vérifié de `cellid/analysis.py` (36 cas comparés,
+mêmes verdicts, même LR à 1,4 × 10⁻¹⁴ près, même forêt aléatoire), contrôlé par
+`tests/test_pwa_assets.py`. Voir `docs/APPLICATION.md` et `scripts/export_pwa.py`.
+
+## 6. Données réelles
 
 Les fréquences alléliques proviennent du package scientifique **norSTR** (CRAN, Magnus Dehli Vigeland) :
 
@@ -103,7 +121,7 @@ Les profils de démonstration sont générés à partir de ces fréquences (grai
 > Les fichiers sources sont redistribués par le package norSTR (GPL-3). Citer la source dans
 > le mémoire : *Vigeland, M. D. (2023). norSTR: Allele frequencies for 50 forensic STR markers. CRAN.*
 
-## 6. Méthode scientifique
+## 7. Méthode scientifique
 
 - Rapport de vraisemblance par locus, correction de sous-structure de **Balding–Nichols** (θ = 0,01).
 - Modèle de mutation simple (μ = 0,002) : une divergence contribue **négativement** au LR.
@@ -128,7 +146,7 @@ par rapport aux règles.** Le chiffre de 99,9 % est circulaire (même simulateur
 être présenté comme une performance. L'IA est conservée comme indicateur d'incertitude
 expérimental, pas comme décisionnaire. C'est un résultat scientifique défendable en soutenance.
 
-## 7. Structure
+## 8. Structure
 
 ```
 CELLID-AI/
@@ -152,12 +170,17 @@ CELLID-AI/
 │   ├── Memoire_CELL-ID_AI.pdf/.docx   # mémoire de soutenance (37 pages)
 │   ├── Soutenance_CELL-ID_AI.pptx     # support de présentation (14 diapositives)
 │   ├── DEPLOIEMENT.md          # guide pas à pas
+│   ├── APPLICATION.md          # PWA permanente + application de bureau
+│   ├── app/                    # application autonome (PWA : HTML/CSS/JS, fréquences, modèle)
 │   ├── figures/                # figures du mémoire (LR, IA, fréquences, architecture)
 │   └── uml/                    # cas d'usage, classes, séquence, MLD (PNG/SVG/DOT)
+├── desktop/                    # enveloppe Electron macOS (fenêtre native, hors ligne)
 ├── results/                    # modèle IA + métriques
 ├── scripts/
 │   ├── init_db.py              # création + seed
 │   ├── train_real.py           # entraînement IA sur fréquences réelles
+│   ├── export_pwa.py           # export fréquences + démo + forêt aléatoire pour la PWA
+│   ├── generate_icons.py       # icônes PWA et bureau
 │   ├── generate_cdc.py         # cahier des charges PDF + DOCX
 │   ├── generate_uml.py         # diagrammes UML
 │   ├── generate_figures.py     # figures du mémoire
@@ -177,6 +200,7 @@ CELLID-AI/
   et `.docx` modifiable.
 - **Diagrammes UML** : `docs/uml/` (cas d'utilisation, classes, séquence, modèle logique de données).
 - **Guide de déploiement** : `docs/DEPLOIEMENT.md` (local, tunnel, Render, Docker, Railway).
+- **Applications autonomes** : `docs/APPLICATION.md` (lien PWA permanent, installation, bureau macOS).
 
 Régénérer les documents :
 
@@ -186,7 +210,7 @@ Régénérer les documents :
 .venv/bin/python scripts/generate_slides.py
 ```
 
-## 8. Tests
+## 9. Tests
 
 ```bash
 source .venv/bin/activate
@@ -195,7 +219,7 @@ pytest -q tests
 
 Les tests web utilisent une base **SQLite isolée** (`test_cellid.db`), jamais la base MySQL de démo.
 
-## 9. Déploiement
+## 10. Déploiement
 
 Le dépôt contient `Procfile`, `render.yaml` et `Dockerfile`. Les 22 tests se lancent avec `pytest -q tests`.
 Le schéma est portable MySQL **et** PostgreSQL (le pilote est choisi automatiquement à partir
@@ -229,14 +253,14 @@ cloudflared tunnel --url http://127.0.0.1:8000
 
 Une URL publique permanente nécessite un compte d'hébergement ; le tunnel s'arrête avec le Mac.
 
-## 10. Limites et éthique
+## 11. Limites et éthique
 
 - Données synthétiques et fréquences publiques uniquement ; aucune donnée de laboratoire réelle.
 - Le LR dépend de la population, de la qualité des profils et du modèle de mutation.
 - Pas de déconvolution des mélanges, pas de stutter, pas de seuils analytiques de laboratoire.
 - Ne pas utiliser pour une décision judiciaire ou médicale.
 
-## 11. Licence
+## 12. Licence
 
 Code sous licence **MIT** (voir `LICENSE`). Les fréquences alléliques de `data/` proviennent
 du package **norSTR** (GPL-3) et restent soumises à leur licence d'origine ; la citation

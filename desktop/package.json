@@ -1,0 +1,19 @@
+{
+  "name": "cellid-ai-desktop",
+  "productName": "CELL-ID AI",
+  "version": "1.0.2",
+  "description": "CELL-ID AI — application de bureau autonome pour la vérification de profils STR",
+  "main": "main.js",
+  "private": true,
+  "author": "Mamadou Koly Keita",
+  "license": "MIT",
+  "scripts": {
+    "sync": "node scripts/sync-renderer.js",
+    "start": "npm run sync && electron .",
+    "package": "bash scripts/build-macos.sh arm64"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.7.0"
+  }
+}
