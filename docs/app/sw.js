@@ -1,5 +1,5 @@
 /* Service worker CELL-ID AI — cache complet pour fonctionnement hors ligne. */
-const CACHE = "cellid-ai-v2.0.2";
+const CACHE = "cellid-ai-v2.0.2-2";
 const ASSETS = [
   "./",
   "./index.html",

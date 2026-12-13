@@ -1248,9 +1248,9 @@
         </div>
       </div>
     `;
-    document.getElementById("print-report").addEventListener("click", () => window.print());
-    document.getElementById("print-report-2").addEventListener("click", () => window.print());
-    document.getElementById("print-note").addEventListener("click", () => window.print());
+    document.getElementById("print-report").addEventListener("click", printReport);
+    document.getElementById("print-report-2").addEventListener("click", printReport);
+    document.getElementById("print-note").addEventListener("click", printReport);
     const noteEl = document.getElementById("analysis-note");
     document.getElementById("copy-note").addEventListener("click", async () => {
       try {
@@ -1647,6 +1647,17 @@
         Pour tout dossier réel : laboratoire accrédité, expert habilité et décision judiciaire.</p>
       </div>
     `;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Impression                                                          */
+  /* ------------------------------------------------------------------ */
+  function printReport() {
+    if (isIOS) {
+      toast("Sur iPhone/iPad : téléchargez la note d'analyse, ou utilisez Partager → Imprimer dans Safari.");
+      return;
+    }
+    window.print();
   }
 
   /* ------------------------------------------------------------------ */
