@@ -52,7 +52,7 @@ Ouvrir <http://127.0.0.1:8000> — compte : `demo@cellid.ai` / `demo1234`.
 ```bash
 curl -s http://127.0.0.1:8000/health          # {"status":"ok",...}
 open http://127.0.0.1:8000/docs               # API documentée
-pytest -q tests                               # 26 tests
+pytest -q tests                               # 28 tests
 ```
 
 ---

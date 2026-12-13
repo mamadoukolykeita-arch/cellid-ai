@@ -91,6 +91,7 @@ function createMenu() {
         { label: "Tableau de bord", accelerator: "CmdOrCtrl+1", click: () => navigate("#/dashboard") },
         { label: "Nouvelle analyse", accelerator: "CmdOrCtrl+2", click: () => navigate("#/analyses/new") },
         { label: "Nouveau profil", accelerator: "CmdOrCtrl+3", click: () => navigate("#/profiles/new") },
+        { label: "Laboratoire de scénarios", accelerator: "CmdOrCtrl+4", click: () => navigate("#/lab") },
         { type: "separator" },
         { label: "Imprimer / Rapport PDF", accelerator: "CmdOrCtrl+P", click: () => mainWindow && mainWindow.webContents.print() },
         ...(isMac ? [] : [{ type: "separator" }, { role: "quit", label: "Quitter" }]),
@@ -165,7 +166,7 @@ function createWindow() {
     minWidth: 940,
     minHeight: 620,
     show: false,
-    backgroundColor: "#f6f4ee",
+    backgroundColor: "#0a100e",
     title: "CELL-ID AI",
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
     trafficLightPosition: { x: 16, y: 18 },
@@ -211,6 +212,8 @@ function createWindow() {
                   crumb: document.getElementById("crumb")?.textContent || null,
                   profiles: (JSON.parse(localStorage.getItem("cellid.pwa.v1") || "{}").profiles || []).length,
                   hash: location.hash,
+                  version: document.getElementById("app-version")?.textContent || null,
+                  theme: document.documentElement.dataset.theme || null,
                 });
               } else {
                 setTimeout(check, 100);

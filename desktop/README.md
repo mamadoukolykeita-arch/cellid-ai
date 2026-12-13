@@ -30,6 +30,8 @@ bash scripts/build-macos.sh x64
 - Données persistées dans le stockage local Electron (`~/Library/Application Support/CELL-ID AI`).
 - Référence par défaut : Mali / Afrique de l'Ouest (Burkina Faso 2024, 17/20 loci),
   avec correction de sous-structure θ réglable ; page « Réalités du Mali » intégrée.
+- Station d'analyse 2.0 : thème clair/sombre, palette ⌘K, laboratoire de scénarios,
+  robustesse (balayage θ, jackknife) et note d'analyse copiable.
 - Menu : navigation, impression/PDF, liens vers les livrables.
 - La fenêtre s'ouvre sans barre d'adresse ; l'application ne dépend d'aucun lien.
 

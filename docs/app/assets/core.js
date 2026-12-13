@@ -121,12 +121,14 @@
     return Math.log10(MUTATION_RATE / Math.max(p, 1e-12));
   }
 
-  function compare(A, B, freqs, baseline, theta = THETA) {
+  function compare(A, B, freqs, baseline, theta = THETA, exclude = null) {
     const rows = [];
+    const skip = exclude ? new Set(exclude) : null;
     let lr = 0, n = 0, mm = 0, mx = 0, pa = 0, nd = 0, ibsN = 0, ibsSum = 0;
     let kin = true;
     for (let i = 0; i < NAMES.length; i += 1) {
       const loc = NAMES[i];
+      if (skip && skip.has(loc)) continue;
       const a = parse(A[i]);
       const b = parse(B[i]);
       let st = "nodata";
@@ -215,6 +217,22 @@
       dropout_rate: dr, log10_lr: lr, posterior_pct: post,
       mean_ibs: meanIbs, z, kin_all: kin, verdict: code,
     };
+  }
+
+  /* Balayage θ : montre comment le verdict résiste au choix de sous-structure. */
+  function sweepTheta(A, B, freqs, baseline, thetas) {
+    return (thetas || [0, 0.01, 0.02, 0.03, 0.05]).map((t) => {
+      const r = compare(A, B, freqs, baseline, t);
+      return { theta: t, log10_lr: r.log10_lr, verdict: r.verdict, posterior_pct: r.posterior_pct };
+    });
+  }
+
+  /* Jackknife : recalcule le LR sans chaque locus, pour repérer une dépendance fragile. */
+  function leaveOneOut(A, B, freqs, baseline, theta = THETA) {
+    return NAMES.filter((loc) => freqs[loc]).map((loc) => {
+      const r = compare(A, B, freqs, baseline, theta, [loc]);
+      return { locus: loc, log10_lr: r.log10_lr, verdict: r.verdict };
+    });
   }
 
   function quality(genotypes) {
@@ -330,7 +348,7 @@
 
   global.CellID = {
     LOCI, NAMES, VERDICT_FR, STATUS_FR, CLASSES_FR, VERDICT_COLORS,
-    parse, compare, quality, vector, predict, ruleClass, anomalies,
+    parse, compare, sweepTheta, leaveOneOut, quality, vector, predict, ruleClass, anomalies,
     prepareFreqs, randomProfile, ms, rHom, rHet,
   };
 })(typeof window !== "undefined" ? window : globalThis);

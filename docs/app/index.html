@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#15201d">
-  <meta name="description" content="CELL-ID AI — poste de travail pour la vérification de concordance entre profils STR, avec référence Mali / Afrique de l'Ouest. Application autonome, hors ligne.">
-  <title>CELL-ID AI — poste de travail</title>
+  <meta name="theme-color" content="#0a100e">
+  <meta name="description" content="CELL-ID AI — station d'analyse pour la vérification de concordance entre profils STR. Référence Mali / Afrique de l'Ouest, laboratoire de scénarios, fonctionne hors ligne.">
+  <title>CELL-ID AI — station d'analyse</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" sizes="192x192">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -18,7 +18,7 @@
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 32 32"><path d="M16 3c-5 0-9 3.2-9 7.4 0 3.2 2 5.6 4.9 7.1-2.9 1.5-4.9 3.9-4.9 7.1C7 28.8 11 32 16 32s9-3.2 9-7.4c0-3.2-2-5.6-4.9-7.1 2.9-1.5 4.9-3.9 4.9-7.1C25 6.2 21 3 16 3Zm0 3c3.1 0 5.4 1.8 5.4 4.4S19.1 15 16 15s-5.4-2-5.4-4.6S12.9 6 16 6Zm0 12c3.1 0 5.4 1.8 5.4 4.4S19.1 27 16 27s-5.4-2-5.4-4.6S12.9 18 16 18Z" fill="currentColor"/></svg>
         </span>
-        <span class="brand-text"><strong>CELL-ID AI</strong><small>poste de travail</small></span>
+        <span class="brand-text"><strong>CELL-ID AI</strong><small>station d'analyse</small></span>
       </div>
 
       <nav class="sidebar-nav" aria-label="Navigation principale">
@@ -35,6 +35,11 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v5.2L4.9 17a3 3 0 0 0 2.6 4.5h9a3 3 0 0 0 2.6-4.5L14 8.2V3"/><path d="M7.5 14h9"/></svg>
           Analyses
         </a>
+        <a href="#/lab" data-nav="lab">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9M10 20V4M16 20v-7M22 20H2"/><circle cx="10" cy="4" r="1.6"/></svg>
+          Laboratoire
+        </a>
+        <p class="nav-label">Référentiel</p>
         <a href="#/data" data-nav="data">
           <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v13c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-13"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/></svg>
           Données
@@ -46,8 +51,12 @@
       </nav>
 
       <div class="sidebar-foot">
-        <div class="local-state"><span class="dot"></span><span id="local-state-text">Données locales</span></div>
-        <div class="tiny">Version <span id="app-version">1.0.3</span></div>
+        <div class="dataset-box">
+          <span>Référence active</span>
+          <strong id="dataset-name">Mali / Afrique de l'Ouest</strong>
+        </div>
+        <div class="local-state"><span class="led"></span><span id="local-state-text">Local · hors ligne</span></div>
+        <div class="tiny">Version <span id="app-version">2.0.0</span></div>
       </div>
     </aside>
 
@@ -55,11 +64,25 @@
       <header class="toolbar">
         <div class="crumb" id="crumb">Tableau de bord</div>
         <div class="toolbar-actions">
-          <span id="net-status" class="net-pill" title="État de la connexion">hors ligne</span>
-          <a class="btn btn-sm" href="#/profiles/new">Nouveau profil</a>
+          <button class="chip hide-mobile" id="palette-open" title="Palette de commandes (⌘K)" aria-label="Ouvrir la palette de commandes">
+            <span class="kbd">⌘K</span> Commandes
+          </button>
+          <button class="chip hide-mobile" id="theme-toggle" title="Basculer le thème clair / sombre" aria-label="Basculer le thème">
+            <span id="theme-icon">◐</span> <span id="theme-label">Sombre</span>
+          </button>
+          <span id="net-status" class="chip" title="État de la connexion">hors ligne</span>
           <a class="btn btn-sm btn-primary" href="#/analyses/new">Nouvelle analyse</a>
         </div>
       </header>
+
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Navigation mobile">
+        <a href="#/dashboard" data-nav="dashboard">Tableau</a>
+        <a href="#/profiles" data-nav="profiles">Profils</a>
+        <a href="#/analyses" data-nav="analyses">Analyses</a>
+        <a href="#/lab" data-nav="lab">Labo</a>
+        <a href="#/data" data-nav="data">Données</a>
+        <a href="#/mali" data-nav="mali">Mali</a>
+      </nav>
 
       <main id="view" class="view" aria-live="polite">
         <div class="loading">
@@ -71,11 +94,18 @@
       <footer class="statusbar">
         <span id="status-message">Prêt</span>
         <span class="status-sep">·</span>
-        <span>loci CODIS</span>
+        <span id="status-dataset">Afrique de l'Ouest · 17/20 loci</span>
         <span class="status-sep">·</span>
-        <span>Afrique de l'Ouest + norSTR</span>
+        <span>θ réglable · μ = 0,002</span>
         <span class="status-right" id="status-counts"></span>
       </footer>
+    </div>
+  </div>
+
+  <div class="palette" id="palette" hidden>
+    <div class="palette-box" role="dialog" aria-modal="true" aria-label="Palette de commandes">
+      <input id="palette-input" class="palette-input" type="text" placeholder="Commande, page, scénario…" autocomplete="off" spellcheck="false" aria-label="Rechercher une commande">
+      <div id="palette-list" class="palette-list" role="listbox"></div>
     </div>
   </div>
 

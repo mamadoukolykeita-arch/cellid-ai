@@ -10,7 +10,7 @@ Projet de soutenance — bio-informatique, base de données MySQL et module d'ap
 **Page publique des livrables :** <https://mamadoukolykeita-arch.github.io/cellid-ai/>
 **Application permanente (installable, hors ligne) :** <https://mamadoukolykeita-arch.github.io/cellid-ai/app/>
 **Dépôt public :** <https://github.com/mamadoukolykeita-arch/cellid-ai>
-**Livraison v1.0.3 :** <https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v1.0.3>
+**Livraison v2.0.0 :** <https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v2.0.0>
 
 > Deux façons d'utiliser CELL-ID AI sans serveur : l'application web permanente (PWA) et
 > l'application de bureau macOS. Les deux embarquent le même moteur scientifique et les mêmes
@@ -20,7 +20,8 @@ Projet de soutenance — bio-informatique, base de données MySQL et module d'ap
 
 ## 1. Ce que fait l'application
 
-- **Comptes et sessions** : inscription, connexion, mots de passe hachés (scrypt), CSRF.- **Cloisonnement des données** : chaque compte ne voit que ses profils et analyses ;
+- **Comptes et sessions** : inscription, connexion, mots de passe hachés (scrypt), CSRF.
+- **Cloisonnement des données** : chaque compte ne voit que ses profils et analyses ;
   un administrateur voit l'ensemble. Toute tentative d'accès croisé renvoie 404.
 - **Profils STR** : saisie des 20 loci CODIS, validation, qualité de lecture, recherche.
 - **Analyses** : comparaison de deux profils, statut par locus, rapport de vraisemblance
@@ -31,6 +32,14 @@ Projet de soutenance — bio-informatique, base de données MySQL et module d'ap
 - **Sécurité transverse** : en-têtes CSP/HSTS, limite de taille des requêtes, limitation des
   tentatives de connexion, cookie `Secure` en production (`COOKIE_SECURE=1`).
 - **Base MySQL** réelle : 11 tables, contraintes, index, journal d'audit.
+- **Station d'analyse 2.0** (bureau et PWA) : thème sombre/clair, palette de commandes
+  ⌘K, laboratoire de scénarios interactif, note d'analyse copiable ou téléchargeable.
+- **Robustesse** : balayage de θ (0 à 0,05) et jackknife par locus, calculés dans chaque
+  rapport ; un verdict qui change avec ces paramètres est signalé.
+- **Intégrité** : empreinte SHA-256 du dossier calculée localement, incluse dans la note
+  d'analyse téléchargeable ; toute modification des données change l'empreinte.
+- **Référence Mali / Afrique de l'Ouest** : Burkina Faso 2024 (17/20 loci), loci absents
+  exclus et jamais imputés.
 
 ## 2. Stack
 
@@ -207,7 +216,7 @@ CELLID-AI/
 │   ├── memoire_content.py      # contenu structuré du mémoire
 │   ├── generate_slides.py      # support de soutenance PPTX
 │   └── export_schema.py        # DDL depuis les modèles
-└── tests/                      # 26 tests (unitaire + intégration)
+└── tests/                      # 28 tests (unitaire + intégration)
 ```
 
 ### Documents
@@ -240,7 +249,7 @@ Les tests web utilisent une base **SQLite isolée** (`test_cellid.db`), jamais l
 
 ## 10. Déploiement
 
-Le dépôt contient `Procfile`, `render.yaml` et `Dockerfile`. Les 26 tests se lancent avec `pytest -q tests`.
+Le dépôt contient `Procfile`, `render.yaml` et `Dockerfile`. Les 28 tests se lancent avec `pytest -q tests`.
 Le schéma est portable MySQL **et** PostgreSQL (le pilote est choisi automatiquement à partir
 de `DATABASE_URL`).
 

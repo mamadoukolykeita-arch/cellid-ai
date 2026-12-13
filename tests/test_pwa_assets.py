@@ -56,7 +56,7 @@ def test_pwa_assets_are_complete(assets):
     }
 
 
-def test_mali_loci_absents_sont_exclus():
+def test_pwa_loci_absents_sont_exclus():
     """Un locus absent de la table de population doit être « sans donnée », pas imputé."""
     frequencies = json.loads((ASSETS / "frequencies.json").read_text(encoding="utf-8"))
     population = frequencies["populations"][MALI]
@@ -72,6 +72,58 @@ def test_mali_loci_absents_sont_exclus():
     for locus in ("D1S1656", "D10S1248", "D22S1045"):
         assert rows[locus]["status"] == "nodata"
         assert rows[locus]["log10_lr"] == 0
+
+
+def test_version_pwa_et_bureau_alignees():
+    """La version affichée, le cache et le paquet desktop doivent rester synchrones."""
+    app_js = (ASSETS / "app.js").read_text(encoding="utf-8")
+    index = (ROOT / "docs" / "app" / "index.html").read_text(encoding="utf-8")
+    service_worker = (ROOT / "docs" / "app" / "sw.js").read_text(encoding="utf-8")
+    manifest = json.loads((ROOT / "docs" / "app" / "manifest.webmanifest").read_text(encoding="utf-8"))
+    package = json.loads((ROOT / "desktop" / "package.json").read_text(encoding="utf-8"))
+    assert 'APP_VERSION = "2.0.0"' in app_js
+    assert 'id="app-version">2.0.0<' in index
+    assert 'cellid-ai-v2.0.0' in service_worker
+    assert manifest["theme_color"] == "#0a100e"
+    assert manifest["background_color"] == "#0a100e"
+    assert package["version"] == "2.0.0"
+    assert 'href="#/lab"' in index
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js requis pour vérifier le moteur JS")
+def test_javascript_robustness_helpers(assets):
+    """θ et jackknife doivent produire des séries complètes et numériques."""
+    frequencies, _, _ = assets
+    population = frequencies["populations"][MALI]
+    baseline = frequencies["baselines"][MALI]
+    payload = {"freqs": population, "baseline": baseline, "core": str(ASSETS / "core.js")}
+    script = """
+const fs = require('fs');
+const payload = JSON.parse(fs.readFileSync(0, 'utf8'));
+require(payload.core);
+const C = globalThis.CellID;
+const freqs = C.prepareFreqs(payload.freqs);
+const alleles = (loc) => Object.keys(freqs[loc]).map(Number).sort((a, b) => a - b);
+const profile = C.NAMES.map((loc) => freqs[loc]
+  ? `${alleles(loc)[0]}/${alleles(loc)[1]}` : '10/10');
+const sweep = C.sweepTheta(profile, profile, freqs, payload.baseline, [0, 0.01, 0.02, 0.03]);
+const loo = C.leaveOneOut(profile, profile, freqs, payload.baseline, 0.01);
+process.stdout.write(JSON.stringify({ sweep, loo }));
+"""
+    completed = subprocess.run(
+        [NODE, "-e", script],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    data = json.loads(completed.stdout)
+    assert [round(item["theta"], 3) for item in data["sweep"]] == [0, 0.01, 0.02, 0.03]
+    assert all(isinstance(item["log10_lr"], (int, float)) for item in data["sweep"])
+    assert all(item["verdict"] == "strong" for item in data["sweep"])
+    assert len(data["loo"]) == 17
+    assert all(isinstance(item["log10_lr"], (int, float)) for item in data["loo"])
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js requis pour vérifier le moteur JS")

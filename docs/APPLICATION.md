@@ -19,7 +19,7 @@ usages ; la note complète est dans [`docs/mali.md`](mali.md).
 
 ### Téléchargement
 
-<https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v1.0.3>
+<https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v2.0.0>
 
 Télécharger `CELL-ID-AI-macOS.zip`, le décompresser, puis glisser **CELL-ID AI.app** dans
 le dossier **Applications**.
@@ -32,8 +32,9 @@ le dossier **Applications**.
 ### Ce que l'on voit
 
 Une fenêtre de logiciel, pas un site : barre latérale de navigation (Tableau de bord,
-Profils, Analyses, Données, Réalités du Mali), barre d'outils, barre d'état en bas,
-tableaux denses, fiches de profils, rapports d'analyse imprimables. Aucune barre
+Profils, Analyses, Laboratoire, Données, Réalités du Mali), barre d'outils, barre d'état
+en bas, tableaux denses, fiches de profils, rapports d'analyse imprimables, palette de
+commandes ⌘K et thème clair/sombre. Aucune barre
 d'adresse, aucune connexion : l'application charge ses fichiers depuis un protocole
 local `cellid://app/`.
 
@@ -44,8 +45,17 @@ local `cellid://app/`.
 | Tableau de bord | ⌘1 |
 | Nouvelle analyse | ⌘2 |
 | Nouveau profil | ⌘3 |
+| Laboratoire de scénarios | ⌘4 |
+| Palette de commandes | ⌘K |
 | Imprimer / rapport PDF | ⌘P |
 | Recharger / outils de développement | menu Affichage |
+
+La version 2.0 ajoute un **laboratoire de scénarios** (même personne, ADN dégradé,
+parent-enfant, personnes différentes, contamination) avec courbe du LR en fonction de θ,
+et une carte **Robustesse** dans chaque rapport (balayage de θ et jackknife par locus).
+Une **note d'analyse** prête à coller ou à télécharger est générée avec le verdict, les
+paramètres et les limites. Une **empreinte SHA-256** calculée localement scelle le dossier :
+toute modification des données produit une autre empreinte.
 
 Les profils et analyses sont enregistrés dans le profil Electron
 (`~/Library/Application Support/CELL-ID AI`) et persistent d'un lancement à l'autre.
