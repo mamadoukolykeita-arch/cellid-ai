@@ -4,7 +4,8 @@ En plus de la plateforme FastAPI/MySQL, CELL-ID AI est fourni sous deux formes q
 dépendent d'aucun serveur :
 
 1. **Application de bureau macOS** — une vraie fenêtre de logiciel, sans navigateur.
-2. **Application web permanente (PWA)** — un lien fixe, installable, qui fonctionne hors ligne.
+2. **Application web permanente (PWA)** — un lien fixe, installable sur **Windows, Linux,
+   Android, iPhone/iPad** (et macOS), qui fonctionne hors ligne.
 
 Les deux embarquent le même moteur scientifique (rapport de vraisemblance
 Balding–Nichols, verdicts, anomalies, forêt aléatoire) et les mêmes fréquences publiques :
@@ -19,10 +20,12 @@ usages ; la note complète est dans [`docs/mali.md`](mali.md).
 
 ### Téléchargement
 
-<https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v2.0.1>
+<https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v2.0.2>
 
 Télécharger `CELL-ID-AI-macOS.zip`, le décompresser, puis glisser **CELL-ID AI.app** dans
-le dossier **Applications**.
+le dossier **Applications**. L'archive de la release est construite pour **Apple Silicon**
+(M1 et suivants). Sur un Mac Intel, utiliser la PWA (identique) ou construire la variante
+`x64` avec `bash scripts/build-macos.sh x64`.
 
 > L'application n'est pas signée avec un certificat Apple Developer (compte payant).
 > Au premier lancement, macOS peut afficher « développeur non identifié » :
@@ -96,10 +99,29 @@ l'application démarre sans connexion.
 
 | Appareil | Méthode |
 |---|---|
-| Chrome / Edge (macOS, Windows, Linux) | Icône d'installation dans la barre d'adresse, ou menu ⋮ → « Installer CELL-ID AI » |
-| Safari (macOS 14+) | Menu Fichier → « Ajouter au Dock » |
-| iPhone / iPad | Partager → « Sur l'écran d'accueil » |
-| Android | Menu ⋮ → « Installer l'application » |
+| Windows / Linux (Chrome, Edge, Brave) | Icône d'installation dans la barre d'adresse, ou menu ⋮ → « Installer CELL-ID AI ». L'application s'ouvre dans sa propre fenêtre. |
+| macOS (Chrome, Edge) | Même méthode ; Safari 14+ : menu Fichier → « Ajouter au Dock ». |
+| iPhone / iPad (Safari) | Bouton Partager → « Sur l'écran d'accueil » → « Ajouter ». |
+| Android (Chrome) | Menu ⋮ → « Installer l'application » ou « Ajouter à l'écran d'accueil ». |
+
+Une fois installée, l'application n'a plus besoin de connexion : le service worker sert
+tous les fichiers depuis le cache local. Les profils et analyses restent **sur l'appareil**
+(chaque appareil a sa propre base). Pour transférer un dossier d'un appareil à l'autre,
+utiliser **Données → Exporter mes données**, puis **Importer une sauvegarde** sur l'autre
+appareil. Aucun compte, aucune synchronisation serveur.
+
+> Le bouton **Installer** de la barre d'outils affiche la procédure adaptée à l'appareil
+> (Safari sur iPhone, Chrome sur Android, etc.). Il disparaît lorsque l'application est
+> déjà installée.
+
+### Limites propres au navigateur
+
+- Sur iPhone/iPad, l'impression passe par le partage iOS ; la **note d'analyse** peut être
+  copiée ou téléchargée.
+- Le stockage local du navigateur peut être effacé par l'utilisateur ou par iOS après une
+  longue période sans ouverture : exporter régulièrement une sauvegarde.
+- Les performances du laboratoire et des rapports restent celles d'un appareil mobile ;
+  le calcul est identique à la version de bureau.
 
 ### Mettre à jour le lien
 

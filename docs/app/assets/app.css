@@ -89,6 +89,7 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb { background: #c3cfc9; border
 /* Coquille                                                            */
 /* ------------------------------------------------------------------ */
 .app { display: flex; height: 100vh; }
+@supports (height: 100dvh) { .app { height: 100dvh; } }
 .sidebar {
   width: 234px;
   flex-shrink: 0;
@@ -525,6 +526,23 @@ input[type="range"]::-webkit-slider-thumb {
 .palette-item.active, .palette-item:hover { background: var(--accent-soft); color: var(--accent); }
 .palette-empty { padding: 18px 12px; color: var(--muted); font-size: 12px; text-align: center; }
 
+/* Installation */
+.install-box { width: min(520px, calc(100% - 28px)); padding: 16px 18px 18px; }
+.install-title { font-size: 16px; }
+.install-steps { display: grid; gap: 8px; margin-top: 2px; }
+.install-step {
+  display: flex; align-items: flex-start; gap: 10px;
+  background: var(--panel-2); border: 1px solid var(--line-soft);
+  border-radius: 7px; padding: 10px 12px;
+}
+.install-step p { margin: 0; font-size: 12px; line-height: 1.45; color: var(--ink); }
+.step-num {
+  flex: 0 0 21px; width: 21px; height: 21px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent-soft); color: var(--accent);
+  font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+
 /* ------------------------------------------------------------------ */
 /* Divers                                                             */
 /* ------------------------------------------------------------------ */
@@ -578,6 +596,29 @@ html[data-theme="light"] .toast { background: #14201c; color: #fff; }
   .chip.hide-mobile { display: none; }
   .lab-readout { grid-template-columns: 1fr; }
   .verdict .verdict-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* Zones sûres iPhone (encoche et barre d'accueil) */
+  .toolbar { padding-top: calc(7px + env(safe-area-inset-top)); padding-left: calc(12px + env(safe-area-inset-left)); padding-right: calc(12px + env(safe-area-inset-right)); }
+  .mobile-nav { padding-left: calc(10px + env(safe-area-inset-left)); padding-right: calc(10px + env(safe-area-inset-right)); }
+  .mobile-nav a { padding: 8px 11px; }
+  .view { padding-bottom: calc(30px + env(safe-area-inset-bottom)); }
+  .statusbar { height: auto; min-height: 27px; padding-bottom: env(safe-area-inset-bottom); }
+  /* 16 px : empêche le zoom automatique de Safari sur les champs */
+  .field input, .field select, .field textarea,
+  .locus-input input, .search, .palette-input { font-size: 16px; }
+  .field input, .field select, .locus-input input { min-height: 40px; }
+  .locus-input input { height: 40px; }
+  .palette { padding-top: 7vh; }
+  .install-box { padding: 14px; }
+  .install-step p { font-size: 12.5px; }
+}
+@media (pointer: coarse) {
+  /* iOS agrandit la page au focus si un champ fait moins de 16 px. */
+  .field input, .field select, .field textarea,
+  .locus-input input, .search, .palette-input { font-size: 16px; }
+  .field input, .field select, .locus-input input { min-height: 40px; }
+  .locus-input input { height: 40px; }
+  .mobile-nav a, .btn, .chip { touch-action: manipulation; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

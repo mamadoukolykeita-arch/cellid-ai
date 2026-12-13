@@ -119,6 +119,9 @@
     .stat strong { display: block; font-size: 28px; color: var(--green); line-height: 1.1; }
     .stat span { color: var(--muted); font-size: 13.5px; }
     .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+    .mobile-shots { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 2px; }
+    .mobile-shots figure { flex: 0 0 232px; }
+    .mobile-shots figure img { width: 232px; height: auto; }
     figure { margin: 0; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
     figure img { display: block; width: 100%; height: auto; }
     figcaption { padding: 12px 16px; color: var(--muted); font-size: 13.5px; }
@@ -159,7 +162,7 @@
         Fréquences alléliques publiques réelles, profils synthétiques, aucune donnée personnelle.
       </p>
       <div class="cta">
-        <a class="btn btn-primary" href="https://github.com/mamadoukolykeita-arch/cellid-ai/releases/download/v2.0.1/CELL-ID-AI-macOS.zip">Télécharger l'application macOS</a>
+        <a class="btn btn-primary" href="https://github.com/mamadoukolykeita-arch/cellid-ai/releases/download/v2.0.2/CELL-ID-AI-macOS.zip">Télécharger l'application macOS</a>
         <a class="btn btn-ghost" href="app/">Ouvrir dans le navigateur</a>
         <a class="btn btn-ghost" href="Memoire_CELL-ID_AI.pdf">Lire le mémoire (PDF)</a>
         <a class="btn btn-ghost" href="Soutenance_CELL-ID_AI.pptx">Support de soutenance</a>
@@ -170,35 +173,45 @@
   <section>
     <div class="wrap">
       <h2>L'application</h2>
-      <p class="section-lead">Un vrai logiciel de bureau pour macOS, et la même application accessible
-      par un lien permanent dans le navigateur. Aucun compte, aucune donnée envoyée, fonctionnement
-      hors ligne.</p>
+      <p class="section-lead">Une seule station d'analyse, partout : application native pour macOS,
+      et application installable depuis le navigateur sur Windows, Linux, Android et iPhone.
+      Aucun compte, aucune donnée envoyée, fonctionnement hors ligne.</p>
       <div class="grid">
         <div class="card">
-          <span class="tag">Bureau macOS</span>
+          <span class="tag">macOS · Apple Silicon</span>
           <h3>Application native</h3>
           <p>Une fenêtre de logiciel : barre latérale, tableau de bord, fiches de profils, rapports
           d'analyse, impression PDF. Sans navigateur, sans barre d'adresse, sans connexion.</p>
-          <a class="more" href="https://github.com/mamadoukolykeita-arch/cellid-ai/releases/download/v2.0.1/CELL-ID-AI-macOS.zip">Télécharger l'application →</a>
+          <a class="more" href="https://github.com/mamadoukolykeita-arch/cellid-ai/releases/download/v2.0.2/CELL-ID-AI-macOS.zip">Télécharger le zip macOS →</a>
         </div>
         <div class="card">
-          <span class="tag">Lien permanent</span>
-          <h3>Ouvrir dans le navigateur</h3>
-          <p>La même interface, servie par GitHub Pages à une adresse fixe. Pratique sur un autre
-          ordinateur ou depuis un téléphone.</p>
-          <a class="more" href="app/">Lancer l'application →</a>
+          <span class="tag">Windows · Linux</span>
+          <h3>Installer depuis Chrome ou Edge</h3>
+          <p>Ouvrez le lien, puis cliquez sur l'icône d'installation de la barre d'adresse
+          (ou menu ⋮ → « Installer CELL-ID AI »). L'application s'ouvre dans sa propre fenêtre
+          et fonctionne hors ligne, sans installeur à télécharger.</p>
+          <a class="more" href="app/?install=1">Ouvrir et installer →</a>
         </div>
         <div class="card">
-          <span class="tag">Installable</span>
-          <h3>Installer la version web</h3>
-          <p>Chrome/Edge : icône d'installation dans la barre d'adresse. iPhone/iPad : Partager →
-          Sur l'écran d'accueil. Elle s'ouvre ensuite sans lien et reste disponible hors ligne.</p>
-          <a class="more" href="app/#/data">Instructions d'installation →</a>
+          <span class="tag">Android</span>
+          <h3>Ajouter à l'écran d'accueil</h3>
+          <p>Dans Chrome : menu ⋮ → « Installer l'application ». L'icône CELL-ID AI rejoint
+          l'écran d'accueil ; l'application démarre en plein écran et reste disponible hors ligne.</p>
+          <a class="more" href="app/?install=1">Ouvrir sur Android →</a>
+        </div>
+        <div class="card">
+          <span class="tag">iPhone · iPad</span>
+          <h3>Sur l'écran d'accueil</h3>
+          <p>Dans Safari : bouton Partager → « Sur l'écran d'accueil » → « Ajouter ». Elle s'ouvre
+          ensuite comme une application, sans barre d'adresse, et fonctionne hors réseau.</p>
+          <a class="more" href="app/?install=1">Ouvrir sur iPhone →</a>
         </div>
       </div>
       <p class="note">Le lien <code>…/cellid-ai/app/</code> est hébergé sur GitHub Pages et reste
-      permanent. L'application de bureau embarque exactement les mêmes fichiers : elle ne dépend
-      d'aucun lien ni d'aucune connexion.</p>
+      permanent. L'application installée embarque les mêmes fichiers et ne dépend d'aucun lien
+      ni d'aucune connexion après la première ouverture. Le zip macOS est signé en ad hoc et
+      destiné aux Mac Apple Silicon (M1 et suivants) ; sur un Mac Intel, utilisez la version web,
+      identique et tout aussi complète.</p>
       <p class="note"><strong>Contexte Mali.</strong> La population par défaut est une référence
       ouest-africaine (Burkina Faso 2024, 17/20 loci), faute de table malienne publiée. Les limites,
       la sensibilité à θ et les usages réalistes sont détaillés dans
@@ -224,6 +237,20 @@
         <figure>
           <img src="figures/app-mali-clair.jpg" alt="Page Réalités du Mali en thème clair">
           <figcaption>Thème clair et page « Réalités du Mali » : la référence, ses limites et les usages.</figcaption>
+        </figure>
+      </div>
+
+      <h3 style="margin:32px 0 4px">Sur téléphone</h3>
+      <p class="section-lead" style="margin-bottom:18px">Captures réelles au format iPhone :
+      l'interface s'adapte, la navigation reste accessible et les champs évitent le zoom automatique.</p>
+      <div class="mobile-shots">
+        <figure>
+          <img src="figures/app-m1-demarrage.jpg" alt="Écran de démarrage sur iPhone : base vide et étapes de prise en main">
+          <figcaption>Premier lancement : base vide, trois étapes, démonstration facultative.</figcaption>
+        </figure>
+        <figure>
+          <img src="figures/app-m3-analyse.jpg" alt="Rapport d'analyse sur iPhone : verdict, rapport de vraisemblance et robustesse">
+          <figcaption>Rapport complet sur iPhone : verdict, log₁₀ LR, robustesse et limites.</figcaption>
         </figure>
       </div>
     </div>
@@ -257,9 +284,9 @@
         <div class="card">
           <span class="tag">Code</span>
           <h3>Application et livraison</h3>
-          <p>FastAPI, MySQL/PostgreSQL, 29 tests automatisés. Dépôt public et archive complète de la version 2.0.1.</p>
+          <p>FastAPI, MySQL/PostgreSQL, 30 tests automatisés. Dépôt public et archive complète de la version 2.0.2.</p>
           <a class="more" href="https://github.com/mamadoukolykeita-arch/cellid-ai">Dépôt GitHub →</a>
-          <a class="more" href="https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v2.0.1">Release v2.0.1 →</a>
+          <a class="more" href="https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v2.0.2">Release v2.0.2 →</a>
         </div>
       </div>
     </div>

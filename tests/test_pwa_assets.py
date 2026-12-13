@@ -81,13 +81,34 @@ def test_version_pwa_et_bureau_alignees():
     service_worker = (ROOT / "docs" / "app" / "sw.js").read_text(encoding="utf-8")
     manifest = json.loads((ROOT / "docs" / "app" / "manifest.webmanifest").read_text(encoding="utf-8"))
     package = json.loads((ROOT / "desktop" / "package.json").read_text(encoding="utf-8"))
-    assert 'APP_VERSION = "2.0.1"' in app_js
-    assert 'id="app-version">2.0.1<' in index
-    assert 'cellid-ai-v2.0.1' in service_worker
+    assert 'APP_VERSION = "2.0.2"' in app_js
+    assert 'id="app-version">2.0.2<' in index
+    assert 'cellid-ai-v2.0.2' in service_worker
     assert manifest["theme_color"] == "#0a100e"
     assert manifest["background_color"] == "#0a100e"
-    assert package["version"] == "2.0.1"
+    assert package["version"] == "2.0.2"
     assert 'href="#/lab"' in index
+
+
+def test_pwa_installable_multiplateforme():
+    """La PWA doit être installable sur Mac, Windows/Linux, Android et iPhone."""
+    manifest = json.loads((ROOT / "docs" / "app" / "manifest.webmanifest").read_text(encoding="utf-8"))
+    index = (ROOT / "docs" / "app" / "index.html").read_text(encoding="utf-8")
+    app_js = (ASSETS / "app.js").read_text(encoding="utf-8")
+    css = (ASSETS / "app.css").read_text(encoding="utf-8")
+    assert manifest["display"] == "standalone"
+    assert manifest["id"] == "./"
+    assert manifest["start_url"] == "./"
+    assert any(icon.get("purpose") == "maskable" for icon in manifest["icons"])
+    assert 'rel="apple-touch-icon"' in index
+    assert 'apple-mobile-web-app-capable' in index
+    assert 'viewport-fit=cover' in index
+    assert 'id="install-app"' in index
+    assert 'id="install-modal"' in index
+    for needle in ("beforeinstallprompt", "installSteps", "isIOS", "isAndroid", "isStandalone"):
+        assert needle in app_js
+    for needle in ("safe-area-inset-bottom", "safe-area-inset-top", "100dvh", "pointer: coarse"):
+        assert needle in css
 
 
 def test_pwa_demarrage_base_vierge():

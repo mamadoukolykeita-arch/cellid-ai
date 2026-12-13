@@ -10,11 +10,12 @@ Projet de soutenance — bio-informatique, base de données MySQL et module d'ap
 **Page publique des livrables :** <https://mamadoukolykeita-arch.github.io/cellid-ai/>
 **Application permanente (installable, hors ligne) :** <https://mamadoukolykeita-arch.github.io/cellid-ai/app/>
 **Dépôt public :** <https://github.com/mamadoukolykeita-arch/cellid-ai>
-**Livraison v2.0.1 :** <https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v2.0.1>
+**Livraison v2.0.2 :** <https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v2.0.2>
 
-> Deux façons d'utiliser CELL-ID AI sans serveur : l'application web permanente (PWA) et
-> l'application de bureau macOS. Les deux embarquent le même moteur scientifique et les mêmes
-> données ; elles fonctionnent hors ligne et ne contiennent que des profils synthétiques.
+> Deux façons d'utiliser CELL-ID AI sans serveur : l'application de bureau macOS et
+> l'application web permanente (PWA), installable sur Windows, Linux, Android et
+> iPhone/iPad. Toutes embarquent le même moteur scientifique et les mêmes données ;
+> elles fonctionnent hors ligne et ne contiennent que des profils synthétiques.
 
 ---
 
@@ -109,11 +110,14 @@ Ouvrir <http://127.0.0.1:8000>.
 
 Deux déclinaisons ne nécessitent ni serveur ni base de données :
 
-- **Application de bureau macOS** (recommandée) : archive `CELL-ID-AI-macOS.zip` de la
+- **Application de bureau macOS** (Apple Silicon) : archive `CELL-ID-AI-macOS.zip` de la
   release — fenêtre native Electron avec barre latérale, tableaux, fiches et rapports ;
-  aucun lien, aucun réseau, données persistées sur le poste.
+  aucun lien, aucun réseau, données persistées sur le poste. Sur Mac Intel ou pour les
+  autres systèmes, utiliser la PWA (identique).
 - **PWA permanente** : <https://mamadoukolykeita-arch.github.io/cellid-ai/app/> —
-  même interface dans le navigateur, installable, fonctionne hors ligne.
+  même interface, installable sur **Windows, Linux, Android, iPhone/iPad** et macOS.
+  Une fois installée, elle s'ouvre dans sa propre fenêtre et fonctionne hors ligne.
+  Les données restent sur chaque appareil (export/import JSON pour les transférer).
 
 La population par défaut est la référence **Mali / Afrique de l'Ouest** (Burkina Faso
 2024, 17/20 loci) ; l'Europe et la Norvège restent disponibles pour comparer. La correction
@@ -218,7 +222,7 @@ CELLID-AI/
 │   ├── memoire_content.py      # contenu structuré du mémoire
 │   ├── generate_slides.py      # support de soutenance PPTX
 │   └── export_schema.py        # DDL depuis les modèles
-└── tests/                      # 29 tests (unitaire + intégration)
+└── tests/                      # 30 tests (unitaire + intégration)
 ```
 
 ### Documents
@@ -251,7 +255,7 @@ Les tests web utilisent une base **SQLite isolée** (`test_cellid.db`), jamais l
 
 ## 10. Déploiement
 
-Le dépôt contient `Procfile`, `render.yaml` et `Dockerfile`. Les 29 tests se lancent avec `pytest -q tests`.
+Le dépôt contient `Procfile`, `render.yaml` et `Dockerfile`. Les 30 tests se lancent avec `pytest -q tests`.
 Le schéma est portable MySQL **et** PostgreSQL (le pilote est choisi automatiquement à partir
 de `DATABASE_URL`).
 

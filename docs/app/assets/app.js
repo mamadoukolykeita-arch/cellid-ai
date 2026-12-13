@@ -7,7 +7,7 @@
   const CD = window.CellID;
   const KEY = "cellid.pwa.v1";
   const THEME_KEY = "cellid.theme";
-  const APP_VERSION = "2.0.1";
+  const APP_VERSION = "2.0.2";
   const view = document.getElementById("view");
   const toastEl = document.getElementById("toast");
   const netStatus = document.getElementById("net-status");
@@ -27,9 +27,19 @@
     store: null,
     defaultPopulation: null,
     lab: null,
+    installEvent: null,
   };
 
   const isDesktop = /electron/i.test(navigator.userAgent);
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isAndroid = /android/i.test(navigator.userAgent);
+
+  function isStandalone() {
+    return isDesktop
+      || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches)
+      || navigator.standalone === true;
+  }
 
   const VERDICT_SHORT = {
     strong: "Forte",
@@ -187,6 +197,8 @@
     const label = document.getElementById("theme-label");
     if (icon) icon.textContent = value === "dark" ? "◐" : "○";
     if (label) label.textContent = value === "dark" ? "Sombre" : "Clair";
+    const meta = document.getElementById("theme-color");
+    if (meta) meta.setAttribute("content", value === "dark" ? "#0a100e" : "#eef2f0");
   }
 
   function toggleTheme() {
@@ -1675,7 +1687,7 @@
         <div class="card">
           <h2 class="mb-2">Poste de travail</h2>
           <dl class="kv mb-3">
-            <dt>Mode</dt><dd>${isDesktop ? "Application de bureau" : "Navigateur (PWA)"}</dd>
+            <dt>Mode</dt><dd>${isDesktop ? "Application de bureau" : (isStandalone() ? "Application installée" : "Navigateur")}</dd>
             <dt>Version</dt><dd>${APP_VERSION}</dd>
             <dt>Stockage</dt><dd>local à l'appareil</dd>
             <dt>Thème</dt><dd>${document.documentElement.dataset.theme === "light" ? "clair" : "sombre"}</dd>
@@ -1684,8 +1696,9 @@
           <p class="small muted mt-0">Après le chargement, l'application ne fait aucune requête réseau.
           Les données ne quittent pas la machine.</p>
           <div class="actions mt-2">
+            ${isStandalone() ? "" : `<button class="btn btn-primary" id="install-data">Installer sur cet appareil</button>`}
             <a class="btn" href="#/dashboard">Retour au tableau de bord</a>
-            ${isDesktop ? "" : `<a class="btn" href="https://github.com/mamadoukolykeita-arch/cellid-ai/releases/latest">Version bureau macOS</a>`}
+            ${isDesktop ? "" : `<a class="btn" href="https://github.com/mamadoukolykeita-arch/cellid-ai/releases/latest">Version macOS (Apple Silicon)</a>`}
           </div>
         </div>
 
@@ -1725,6 +1738,8 @@
     document.getElementById("import-file").addEventListener("change", importData);
     document.getElementById("theme-toggle-2").addEventListener("click", () => { toggleTheme(); renderData(); });
     document.getElementById("palette-open-2").addEventListener("click", openPalette);
+    const installData = document.getElementById("install-data");
+    if (installData) installData.addEventListener("click", installApp);
     document.getElementById("reset-data").addEventListener("click", () => {
       if (!confirm("Effacer tous les profils et analyses de cet appareil ? La base reviendra à zéro.")) return;
       localStorage.removeItem(KEY);
@@ -1790,6 +1805,87 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Installation (PWA)                                                  */
+  /* ------------------------------------------------------------------ */
+  function installSteps() {
+    if (isIOS) {
+      return [
+        "Ouvrez cette page dans Safari : sur iPhone et iPad, l'installation passe par Safari.",
+        "Touchez le bouton Partager (le carré avec une flèche vers le haut).",
+        "Choisissez « Sur l'écran d'accueil », puis « Ajouter ».",
+        "Lancez CELL-ID AI depuis son icône : plein écran, et hors ligne.",
+      ];
+    }
+    if (isAndroid) {
+      return [
+        "Ouvrez cette page dans Chrome.",
+        "Touchez le menu ⋮ en haut à droite.",
+        "Choisissez « Installer l'application » ou « Ajouter à l'écran d'accueil ».",
+        "Confirmez : CELL-ID AI s'ouvre comme une application, hors ligne.",
+      ];
+    }
+    if (/Macintosh/.test(navigator.userAgent) && /Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Edg/.test(navigator.userAgent)) {
+      return [
+        "Dans Safari, menu Fichier → « Ajouter au Dock ».",
+        "Ou ouvrez cette page dans Chrome ou Edge : l'icône d'installation apparaît dans la barre d'adresse.",
+        "CELL-ID AI s'ouvre alors dans sa propre fenêtre et fonctionne hors ligne.",
+      ];
+    }
+    return [
+      "Dans Chrome ou Edge, cliquez sur l'icône d'installation de la barre d'adresse.",
+      "Ou menu ⋮ → « Applications » → « Installer ce site ».",
+      "CELL-ID AI s'ouvre dans sa propre fenêtre et fonctionne hors ligne.",
+    ];
+  }
+
+  function updateInstallButton() {
+    const button = document.getElementById("install-app");
+    if (button) button.hidden = isStandalone();
+  }
+
+  function openInstallHelp() {
+    const list = document.getElementById("install-steps");
+    if (!list) return;
+    list.innerHTML = installSteps().map((step, index) => `
+      <div class="install-step"><span class="step-num">${index + 1}</span><p>${esc(step)}</p></div>
+    `).join("");
+    document.getElementById("install-modal").hidden = false;
+  }
+
+  function closeInstallHelp() {
+    const modal = document.getElementById("install-modal");
+    if (modal) modal.hidden = true;
+  }
+
+  async function installApp() {
+    if (state.installEvent) {
+      try {
+        state.installEvent.prompt();
+        const choice = await state.installEvent.userChoice;
+        if (choice && choice.outcome === "accepted") toast("Installation lancée.");
+        else toast("Installation reportée : vous pouvez réessayer depuis le menu du navigateur.");
+      } catch {
+        openInstallHelp();
+      }
+      state.installEvent = null;
+      updateInstallButton();
+      return;
+    }
+    openInstallHelp();
+  }
+
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    state.installEvent = event;
+    updateInstallButton();
+  });
+  window.addEventListener("appinstalled", () => {
+    state.installEvent = null;
+    updateInstallButton();
+    toast("CELL-ID AI est installée sur cet appareil.");
+  });
+
+  /* ------------------------------------------------------------------ */
   /* Palette de commandes                                                */
   /* ------------------------------------------------------------------ */
   let paletteItems = [];
@@ -1805,6 +1901,10 @@
       { label: "Réalités du Mali", kind: "Page", keywords: "mali contexte", run: () => go("/mali") },
       { label: "Nouveau profil", kind: "Action", keywords: "créer saisir", run: () => go("/profiles/new") },
       { label: "Nouvelle analyse", kind: "Action", keywords: "comparer", run: () => go("/analyses/new") },
+      ...(isStandalone() ? [] : [{
+        label: "Installer l'application sur cet appareil", kind: "Action",
+        keywords: "installer application pwa écran accueil bureau", run: () => installApp(),
+      }]),
       ...(demoLoaded() ? [] : [{
         label: "Charger les profils de démonstration", kind: "Action", keywords: "démo exemples synthétiques",
         run: () => { loadDemoProfiles(); render(); },
@@ -1908,6 +2008,9 @@
       togglePalette();
     } else if (event.key === "Escape" && !paletteEl.hidden) {
       closePalette();
+    } else if (event.key === "Escape") {
+      const installModal = document.getElementById("install-modal");
+      if (installModal && !installModal.hidden) closeInstallHelp();
     }
   });
 
@@ -1926,6 +2029,11 @@
     if (location.protocol === "file:") return;
     try {
       const registration = await navigator.serviceWorker.register("sw.js");
+      const checkUpdate = () => registration.update().catch(() => {});
+      window.addEventListener("online", checkUpdate);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) checkUpdate();
+      });
       registration.addEventListener("updatefound", () => {
         const worker = registration.installing;
         if (worker) worker.addEventListener("statechange", () => {
@@ -1951,6 +2059,22 @@
       document.getElementById("theme-toggle").addEventListener("click", toggleTheme);
       document.getElementById("palette-open").addEventListener("click", openPalette);
 
+      const installButton = document.getElementById("install-app");
+      if (installButton) installButton.addEventListener("click", installApp);
+      const installClose = document.getElementById("install-close");
+      if (installClose) installClose.addEventListener("click", closeInstallHelp);
+      const installModal = document.getElementById("install-modal");
+      if (installModal) {
+        installModal.addEventListener("click", (event) => {
+          if (event.target === installModal) closeInstallHelp();
+        });
+      }
+      updateInstallButton();
+      if (window.matchMedia) {
+        const standaloneQuery = window.matchMedia("(display-mode: standalone)");
+        if (standaloneQuery.addEventListener) standaloneQuery.addEventListener("change", updateInstallButton);
+      }
+
       const [frequencies, demo, model] = await Promise.all([
         fetch("assets/frequencies.json").then((r) => { if (!r.ok) throw new Error("fréquences"); return r.json(); }),
         fetch("assets/demo.json").then((r) => { if (!r.ok) throw new Error("démo"); return r.json(); }),
@@ -1972,6 +2096,7 @@
       registerServiceWorker();
       if (!location.hash) location.hash = "#/dashboard";
       route();
+      if (new URLSearchParams(location.search).get("install")) openInstallHelp();
     } catch (error) {
       console.error(error);
       view.innerHTML = `<div class="card empty"><strong>Impossible de charger l'application</strong>
