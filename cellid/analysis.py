@@ -83,7 +83,10 @@ def baseline_ibs(freqs, n=300, seed=42):
     rng = np.random.default_rng(seed)
     cols = []
     for loc in NAMES:
-        al = np.array(sorted(freqs[loc])); p = np.array([freqs[loc][a] for a in al])
+        if loc not in freqs:
+            continue
+        al = np.array(sorted(freqs[loc])); p = np.array([freqs[loc][a] for a in al], dtype=float)
+        p = p / p.sum()
         g = rng.choice(al, size=(n, 4), p=p)
         cols.append([_ms(sorted(r[:2]), sorted(r[2:])) for r in g])
     v = np.array(cols).mean(axis=0)
@@ -98,6 +101,11 @@ def compare(A, B, freqs, theta=THETA):
     for i, loc in enumerate(NAMES):
         a, b = parse(A[i]), parse(B[i])
         st, c, sh = "nodata", 0.0, None
+        if loc not in freqs:
+            # Locus absent de la table de population : exclu du calcul, jamais imputé.
+            nd += 1
+            rows.append({"locus": loc, "A": A[i], "B": B[i], "status": st, "log10_lr": c})
+            continue
         if a is None or b is None:
             nd += 1
         else:

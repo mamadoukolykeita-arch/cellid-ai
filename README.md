@@ -10,7 +10,7 @@ Projet de soutenance — bio-informatique, base de données MySQL et module d'ap
 **Page publique des livrables :** <https://mamadoukolykeita-arch.github.io/cellid-ai/>
 **Application permanente (installable, hors ligne) :** <https://mamadoukolykeita-arch.github.io/cellid-ai/app/>
 **Dépôt public :** <https://github.com/mamadoukolykeita-arch/cellid-ai>
-**Livraison v1.0.2 :** <https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v1.0.2>
+**Livraison v1.0.3 :** <https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v1.0.3>
 
 > Deux façons d'utiliser CELL-ID AI sans serveur : l'application web permanente (PWA) et
 > l'application de bureau macOS. Les deux embarquent le même moteur scientifique et les mêmes
@@ -104,26 +104,45 @@ Deux déclinaisons ne nécessitent ni serveur ni base de données :
 - **PWA permanente** : <https://mamadoukolykeita-arch.github.io/cellid-ai/app/> —
   même interface dans le navigateur, installable, fonctionne hors ligne.
 
-Le moteur JavaScript est un portage vérifié de `cellid/analysis.py` (36 cas comparés,
-mêmes verdicts, même LR à 1,4 × 10⁻¹⁴ près, même forêt aléatoire), contrôlé par
-`tests/test_pwa_assets.py`. Voir `docs/APPLICATION.md` et `scripts/export_pwa.py`.
+La population par défaut est la référence **Mali / Afrique de l'Ouest** (Burkina Faso
+2024, 17/20 loci) ; l'Europe et la Norvège restent disponibles pour comparer. La correction
+de sous-structure θ est réglable (0,01–0,03). Voir la page **Réalités du Mali** dans
+l'application et `docs/mali.md`.
+
+Le moteur JavaScript est un portage vérifié de `cellid/analysis.py` (comparaisons
+Europe et Mali, mêmes verdicts, même LR à 1,4 × 10⁻¹⁴ près, même forêt aléatoire),
+contrôlé par `tests/test_pwa_assets.py`. Voir `docs/APPLICATION.md` et
+`scripts/export_pwa.py`.
 
 ## 6. Données réelles
 
+### Mali / Afrique de l'Ouest
+
+Aucune table autosomal STR publiée pour le Mali n'a été identifiée. La référence par
+défaut est l'étude de **Zeye et al. 2024** sur **396 individus non apparentés au Burkina
+Faso** (20 loci, *Scientific Reports* 14: 7369, <https://doi.org/10.1038/s41598-024-58179-4>),
+fichier `data/BurkinaFaso_WestAfrica_2024.txt`. Dix-sept loci sur vingt sont disponibles ;
+`D1S1656`, `D10S1248` et `D22S1045` sont marqués « sans donnée » et exclus du calcul,
+jamais imputés. C'est un **substitut régional documenté**, pas une table malienne :
+voir `docs/mali.md` pour les limites et la procédure de remplacement.
+
+### Europe et Norvège (norSTR)
+
 Les fréquences alléliques proviennent du package scientifique **norSTR** (CRAN, Magnus Dehli Vigeland) :
 
-- `data/EuropaDB_v2023.txt` → population **Europe (norSTR 2023)**, utilisée par défaut ;
-- `data/NorskDB_v2023.txt` → population **Norvège (norSTR 2023)**, utilisée comme test externe.
+- `data/EuropaDB_v2023.txt` → population **Europe (norSTR 2023)** ;
+- `data/NorskDB_v2023.txt` → population **Norvège (norSTR 2023)**, test externe.
 
 Elles couvrent les **20 loci CODIS** et incluent les **microvariants** (9.3, 14.3, 30.2, etc.).
-Les profils de démonstration sont générés à partir de ces fréquences (graine fixée : reproductible).
+Les profils de démonstration sont générés à partir de ces fréquences et de la référence
+ouest-africaine (graine fixée : reproductible).
 
 > Les fichiers sources sont redistribués par le package norSTR (GPL-3). Citer la source dans
 > le mémoire : *Vigeland, M. D. (2023). norSTR: Allele frequencies for 50 forensic STR markers. CRAN.*
 
 ## 7. Méthode scientifique
 
-- Rapport de vraisemblance par locus, correction de sous-structure de **Balding–Nichols** (θ = 0,01).
+- Rapport de vraisemblance par locus, correction de sous-structure de **Balding–Nichols** (θ = 0,01 par défaut, réglable jusqu'à 0,03 pour les populations endogames).
 - Modèle de mutation simple (μ = 0,002) : une divergence contribue **négativement** au LR.
 - Statuts par locus : concordant, compatible (partiel), divergent, mixte, sans donnée.
 - Verdicts : concordance forte, probable, une divergence, lien de parenté, exclusion, mélange,

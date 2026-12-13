@@ -13,7 +13,7 @@ npx electron-packager . "CELL-ID AI" \
   --overwrite \
   --icon=build/icon \
   --app-bundle-id=ai.cellid.desktop \
-  --app-version=1.0.2 \
+  --app-version=1.0.3 \
   --extra-resource=renderer \
   --asar \
   --ignore="^/(dist|renderer)"

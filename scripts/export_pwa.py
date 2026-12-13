@@ -1,8 +1,9 @@
 """Exporte les données scientifiques pour l'application statique (PWA).
 
 Génère dans docs/app/assets/ :
-  - frequencies.json : populations norSTR 2023 + statistiques de référence IBS ;
-  - demo.json        : profils synthétiques de démonstration ;
+  - frequencies.json : Mali/Afrique de l'Ouest (Burkina Faso 2024), norSTR 2023,
+                       statistiques de référence IBS et métadonnées de source ;
+  - demo.json        : profils synthétiques de démonstration (contexte malien) ;
   - model_rf.json    : forêt aléatoire exportée pour une inférence en JavaScript.
 
 Usage : .venv/bin/python scripts/export_pwa.py
@@ -79,9 +80,11 @@ def main() -> None:
     rng = np.random.default_rng(2026)
     populations = {}
     baselines = {}
+    parsed = {}
     for name, filename in POPULATIONS.items():
-        freqs = parse_frequency_file(filename)
-        freqs = {loc: freqs[loc] for loc in NAMES}
+        full = parse_frequency_file(filename)
+        freqs = {loc: full[loc] for loc in NAMES if loc in full}
+        parsed[name] = freqs
         populations[name] = {
             loc: {str(a): round(float(f), 6) for a, f in sorted(dist.items())}
             for loc, dist in freqs.items()
@@ -90,50 +93,55 @@ def main() -> None:
         baselines[name] = {"mean_ibs": round(m0, 6), "sd_ibs": round(sd0, 6)}
         print(f"{name}: {len(freqs)} loci, IBS {m0:.3f} ± {sd0:.3f}")
 
-    europe = parse_frequency_file(POPULATIONS["Europe (norSTR 2023)"])
-    reference = draw_profile(europe, rng)
+    europe = parsed["Europe (norSTR 2023)"]
+    mali_name = next(name for name in POPULATIONS if name.startswith("Mali"))
+    mali = parsed[mali_name]
+    # Profils de démonstration : tirage dans la référence Mali quand le locus y est
+    # disponible, sinon dans la référence européenne. Profils 100 % synthétiques.
+    demo_source = {loc: mali.get(loc, europe[loc]) for loc in NAMES}
+    reference = draw_profile(demo_source, rng)
     demo = [
         {
             "code": "DEMO-A1",
-            "nom": "Sujet A — référence (joue)",
+            "nom": "Aminata Traoré — référence (joue)",
             "tissu": "joue",
-            "origine": "synthetique",
+            "origine": "Bamako — synthétique",
             "genotypes": dict(zip(NAMES, reference)),
         },
         {
             "code": "DEMO-A2",
-            "nom": "Sujet A — second prélèvement (sang)",
+            "nom": "Aminata Traoré — second prélèvement (sang)",
             "tissu": "sang",
-            "origine": "synthetique",
+            "origine": "Bamako — synthétique",
             "genotypes": dict(zip(NAMES, reference)),
         },
         {
             "code": "DEMO-B",
-            "nom": "Sujet B — joue",
+            "nom": "Moussa Keïta — joue",
             "tissu": "joue",
-            "origine": "synthetique",
-            "genotypes": dict(zip(NAMES, draw_profile(europe, rng))),
+            "origine": "Ségou — synthétique",
+            "genotypes": dict(zip(NAMES, draw_profile(demo_source, rng))),
         },
         {
             "code": "DEMO-ENFANT",
-            "nom": "Enfant du sujet A",
+            "nom": "Enfant d'Aminata Traoré",
             "tissu": "sang",
-            "origine": "synthetique",
-            "genotypes": dict(zip(NAMES, parent_child(reference, europe, rng))),
+            "origine": "Bamako — synthétique",
+            "genotypes": dict(zip(NAMES, parent_child(reference, demo_source, rng))),
         },
         {
             "code": "DEMO-C",
-            "nom": "Sujet C — ADN dégradé",
+            "nom": "Fatoumata Diallo — ADN dégradé",
             "tissu": "trace",
-            "origine": "synthetique",
+            "origine": "Mopti — synthétique",
             "genotypes": dict(zip(NAMES, degrade(reference, rng))),
         },
         {
             "code": "DEMO-D",
-            "nom": "Sujet D — échantillon contaminé",
+            "nom": "Ibrahim Touré — échantillon contaminé",
             "tissu": "trace",
-            "origine": "synthetique",
-            "genotypes": dict(zip(NAMES, contaminate(reference, europe, rng))),
+            "origine": "Sikasso — synthétique",
+            "genotypes": dict(zip(NAMES, contaminate(reference, demo_source, rng))),
         },
     ]
 
@@ -158,8 +166,36 @@ def main() -> None:
         "trees": trees,
     }
 
+    meta = {
+        "theta_default": 0.01,
+        "mutation_rate": 0.002,
+        "populations": {
+            mali_name: {
+                "source": "Zeye et al. 2024, Scientific Reports 14: 7369",
+                "doi": "10.1038/s41598-024-58179-4",
+                "echantillon": "396 individus non apparentés, Burkina Faso",
+                "loci_disponibles": len(mali),
+                "note": (
+                    "Référence ouest-africaine utilisée comme substitut pour le Mali : "
+                    "aucune table autosomal STR publiée pour le Mali n'a été identifiée. "
+                    "Loci absents (D1S1656, D10S1248, D22S1045) exclus du calcul."
+                ),
+            },
+            "Europe (norSTR 2023)": {
+                "source": "norSTR v2023 (CRAN), EuropaDB",
+                "loci_disponibles": len(europe),
+                "note": "Population de comparaison et d'entraînement du module IA.",
+            },
+            "Norvège (norSTR 2023)": {
+                "source": "norSTR v2023 (CRAN), NorskDB",
+                "loci_disponibles": len(parsed["Norvège (norSTR 2023)"]),
+                "note": "Test externe du module IA (autre population européenne).",
+            },
+        },
+    }
+
     (OUT / "frequencies.json").write_text(
-        json.dumps({"populations": populations, "baselines": baselines}, ensure_ascii=False),
+        json.dumps({"populations": populations, "baselines": baselines, "meta": meta}, ensure_ascii=False),
         encoding="utf-8",
     )
     (OUT / "demo.json").write_text(json.dumps(demo, ensure_ascii=False, indent=1), encoding="utf-8")

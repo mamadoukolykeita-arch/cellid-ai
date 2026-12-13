@@ -1,7 +1,7 @@
 {
   "name": "CELL-ID AI — vérification de profils STR",
   "short_name": "CELL-ID AI",
-  "description": "Comparaison de profils STR, rapport de vraisemblance et module IA expérimental. Fonctionne hors ligne, sans compte.",
+  "description": "Comparaison de profils STR, rapport de vraisemblance et module IA expérimental. Référence Mali / Afrique de l'Ouest, fonctionne hors ligne, sans compte.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
@@ -18,6 +18,7 @@
   ],
   "shortcuts": [
     { "name": "Nouvelle analyse", "url": "./#/analyses/new", "description": "Comparer deux profils" },
-    { "name": "Nouveau profil", "url": "./#/profiles/new", "description": "Saisir un profil STR" }
+    { "name": "Nouveau profil", "url": "./#/profiles/new", "description": "Saisir un profil STR" },
+    { "name": "Réalités du Mali", "url": "./#/mali", "description": "Référence, limites et usages au Mali" }
   ]
 }

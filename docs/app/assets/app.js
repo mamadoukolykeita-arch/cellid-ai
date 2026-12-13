@@ -6,7 +6,7 @@
 
   const CD = window.CellID;
   const KEY = "cellid.pwa.v1";
-  const APP_VERSION = "1.0.2";
+  const APP_VERSION = "1.0.3";
   const view = document.getElementById("view");
   const toastEl = document.getElementById("toast");
   const netStatus = document.getElementById("net-status");
@@ -170,6 +170,7 @@
       return { name: "analyses" };
     }
     if (parts[0] === "data") return { name: "data" };
+    if (parts[0] === "mali") return { name: "mali" };
     return { name: "dashboard" };
   }
 
@@ -178,7 +179,7 @@
       dashboard: "dashboard",
       profiles: "profiles", "profile-new": "profiles", profile: "profiles",
       analyses: "analyses", "analysis-new": "analyses", analysis: "analyses",
-      data: "data",
+      data: "data", mali: "mali",
     };
     document.querySelectorAll("[data-nav]").forEach((link) => {
       link.classList.toggle("active", link.dataset.nav === map[name]);
@@ -203,6 +204,7 @@
       "analysis-new": () => renderAnalysisForm(r.a),
       analysis: () => renderAnalysis(r.id),
       data: renderData,
+      mali: renderMali,
     };
     (renderers[r.name] || renderDashboard)();
   }
@@ -217,6 +219,7 @@
       "analysis-new": "Analyses / Nouvelle comparaison",
       analysis: "Analyses / Rapport",
       data: "Données et paramètres",
+      mali: "Réalités du Mali",
     }[r.name] || "Tableau de bord";
 
     if (r.name === "profile") {
@@ -314,8 +317,10 @@
             <h2 class="mb-2">Comparaison rapide</h2>
             ${profiles.length >= 2 ? `
               <div class="field mb-2"><label for="quick-a">Profil A</label><select id="quick-a">${options}</select></div>
-              <div class="field mb-3"><label for="quick-b">Profil B</label><select id="quick-b">${options.replace(`value="${second}"`, `value="${second}" selected`)}</select></div>
+              <div class="field mb-2"><label for="quick-b">Profil B</label><select id="quick-b">${options.replace(`value="${second}"`, `value="${second}" selected`)}</select></div>
               <button class="btn btn-primary" id="quick-run" style="width:100%">Comparer les profils</button>
+              <p class="tiny muted mt-2">Référence : ${esc(state.defaultPopulation)} · θ = 0,01.
+              <a href="#/mali">Contexte Mali</a></p>
             ` : `<p class="small muted mt-0">Deux profils sont nécessaires.</p>
               <a class="btn" href="#/profiles/new" style="width:100%">Créer un profil</a>`}
           </div>
@@ -626,9 +631,17 @@
         <div class="form-grid">
           <div class="field"><label for="a-profile">Profil A</label><select id="a-profile">${options}</select></div>
           <div class="field"><label for="b-profile">Profil B</label><select id="b-profile">${options}</select></div>
-          <div class="field span-2"><label for="a-population">Population de référence</label>
+          <div class="field"><label for="a-population">Population de référence</label>
             <select id="a-population">${Object.keys(state.frequencies.populations).map((name) => `<option ${name === state.defaultPopulation ? "selected" : ""}>${esc(name)}</option>`).join("")}</select>
             <span class="hint">Les fréquences conditionnent le rapport de vraisemblance.</span>
+          </div>
+          <div class="field"><label for="a-theta">Correction de sous-structure (θ)</label>
+            <select id="a-theta">
+              <option value="0.01" selected>0,01 — valeur par défaut</option>
+              <option value="0.02">0,02 — population endogame</option>
+              <option value="0.03">0,03 — forte endogamie</option>
+            </select>
+            <span class="hint">Au Mali, la sous-structure peut justifier 0,02 ou 0,03 (voir « Réalités du Mali »).</span>
           </div>
         </div>
         <div class="notice mt-3">Une divergence n'est pas une preuve d'exclusion absolue : mutation, erreur technique
@@ -646,24 +659,26 @@
       const a = Number(selects[0].value);
       const b = Number(selects[1].value);
       if (a === b) return toast("Choisissez deux profils différents.");
-      runAndOpen(a, b, document.getElementById("a-population").value);
+      runAndOpen(a, b, document.getElementById("a-population").value, document.getElementById("a-theta").value);
     });
   }
 
-  function runAndOpen(aId, bId, population) {
+  function runAndOpen(aId, bId, population, theta) {
     const a = findProfile(aId);
     const b = findProfile(bId);
     if (!a || !b) return toast("Profil introuvable.");
     if (a.id === b.id) return toast("Choisissez deux profils différents.");
     const pop = population || state.defaultPopulation;
+    const th = Number(theta) || 0.01;
     const freqs = CD.prepareFreqs(state.frequencies.populations[pop]);
     const baseline = state.frequencies.baselines[pop];
-    const result = CD.compare(profileVector(a), profileVector(b), freqs, baseline);
+    const result = CD.compare(profileVector(a), profileVector(b), freqs, baseline, th);
     const ia = CD.predict(result, state.model);
     const analysis = {
       id: nextId(state.store.analyses),
       created: new Date().toISOString(),
       population: pop,
+      theta: th,
       a: { profileId: a.id, code: a.code, nom: a.nom, genotypes: { ...a.genotypes } },
       b: { profileId: b.id, code: b.code, nom: b.nom, genotypes: { ...b.genotypes } },
       result,
@@ -679,6 +694,11 @@
     const analysis = findAnalysis(id);
     if (!analysis) return notFound("Analyse introuvable.");
     const r = analysis.result;
+    const theta = Number(analysis.theta) || 0.01;
+    const thetaText = String(theta).replace(".", ",");
+    const popFreqs = state.frequencies.populations[analysis.population] || {};
+    const lociAvailable = Object.keys(popFreqs).length || 20;
+    const maliRef = /^Mali/.test(analysis.population);
     const color = CD.VERDICT_COLORS[r.verdict] || "secondary";
     const ia = analysis.ia;
     const risky = ["kinship", "mixed"].includes(r.verdict);
@@ -707,6 +727,10 @@
         </div>
       </section>
 
+      ${maliRef ? `<div class="notice mb-3"><strong>Référence Mali / Afrique de l'Ouest.</strong>
+        Table de population : Burkina Faso 2024 (396 individus) — substitut au Mali, faute de table
+        publiée. ${lociAvailable}/20 loci disponibles : D1S1656, D10S1248 et D22S1045 sont exclus du
+        calcul, jamais imputés. Voir <a href="#/mali">Réalités du Mali</a>.</div>` : ""}
       ${risky ? `<div class="notice warn mb-3"><strong>LR non applicable au verdict affiché.</strong>
         Un lien de parenté ou un mélange ne se résume pas à un rapport de vraisemblance d'identité.
         Le chiffre est conservé à titre indicatif.</div>` : ""}
@@ -721,7 +745,7 @@
         <div class="card">
           <h2 class="mb-2">Synthèse</h2>
           <dl class="kv">
-            <dt>Loci comparés</dt><dd>${r.n} / 20</dd>
+            <dt>Loci comparés</dt><dd>${r.n} / ${lociAvailable}</dd>
             <dt>Concordants</dt><dd>${r.rows.filter((x) => x.status === "match").length}</dd>
             <dt>Compatibles</dt><dd>${r.partial}</dd>
             <dt>Divergents</dt><dd>${r.mismatch}</dd>
@@ -740,7 +764,7 @@
             <div class="progress mt-1"><span style="width:${ia.confidence}%"></span></div></div>
           </div>` : `<p class="small muted">Modèle non chargé.</p>`}
           <div class="notice mt-2 small">Indicateur d'incertitude, <strong>pas un décisionnaire</strong>. Sur fréquences
-          réelles, l'IA n'apporte pas de gain significatif par rapport aux règles.</div>
+          réelles, l'IA n'apporte pas de gain significatif par rapport aux règles.${maliRef ? " Modèle entraîné sur données européennes : sa sortie est encore plus indicative sur la référence ouest-africaine." : ""}</div>
         </div>
         <div class="card">
           <h2 class="mb-2">Anomalies</h2>
@@ -776,7 +800,7 @@
             </tbody>
           </table>
         </div>
-        <p class="tiny muted mt-2">Rapport de vraisemblance Balding–Nichols (θ = 0,01), mutation μ = 0,002,
+        <p class="tiny muted mt-2">Rapport de vraisemblance Balding–Nichols (θ = ${thetaText}), mutation μ = 0,002,
         fréquence plancher 0,002. Le LR global n'est pas une probabilité de culpabilité.</p>
       </div>
 
@@ -802,6 +826,146 @@
   function notFound(message) {
     view.innerHTML = `<div class="card empty"><strong>${esc(message)}</strong>
       <a class="btn btn-primary mt-2" href="#/dashboard">Retour au tableau de bord</a></div>`;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Réalités du Mali                                                    */
+  /* ------------------------------------------------------------------ */
+  function renderMali() {
+    const maliKey = Object.keys(state.frequencies.populations).find((name) => name.startsWith("Mali"));
+    const info = (state.frequencies.meta && state.frequencies.meta.populations[maliKey]) || {};
+    const available = maliKey ? Object.keys(state.frequencies.populations[maliKey]).length : 0;
+    view.innerHTML = `
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Contexte d'usage</p>
+          <h1>Réalités du Mali</h1>
+          <p class="lead">Ce que l'application suppose, ce qu'elle ne peut pas savoir, et comment
+          l'utiliser avec des profils d'Afrique de l'Ouest.</p>
+        </div>
+        <div class="actions">
+          <a class="btn" href="#/analyses/new">Nouvelle analyse</a>
+        </div>
+      </div>
+
+      <div class="grid grid-2">
+        <div class="card">
+          <h2 class="mb-2">Pourquoi une référence burkinabè ?</h2>
+          <p class="small mt-0">Une recherche bibliographique (PubMed, Europe PMC, OpenAlex, Crossref)
+          n'a pas permis d'identifier de table de fréquences autosomal STR publiée pour le Mali.
+          La base ouverte la plus proche est celle du <strong>Burkina Faso</strong> : 396 individus
+          non apparentés, 20 loci, publiée en 2024 dans <em>Scientific Reports</em>.</p>
+          <dl class="kv">
+            <dt>Population chargée</dt><dd>${esc(maliKey || "absente")}</dd>
+            <dt>Loci disponibles</dt><dd>${available} / 20</dd>
+            <dt>Loci exclus</dt><dd>D1S1656, D10S1248, D22S1045</dd>
+            <dt>Échantillon source</dt><dd>${esc(info.echantillon || "396 individus (Burkina Faso)")}</dd>
+          </dl>
+          <p class="small muted mt-2">Ce n'est <strong>pas</strong> une table malienne. C'est une
+          approximation régionale, utilisée faute de mieux et signalée comme telle dans chaque rapport.
+          Les trois loci absents sont marqués « sans donnée » et exclus du calcul, jamais imputés.</p>
+          <p class="tiny muted">Source : ${esc(info.source || "Zeye et al. 2024")} —
+          <a href="https://doi.org/${esc(info.doi || "10.1038/s41598-024-58179-4")}">doi:${esc(info.doi || "10.1038/s41598-024-58179-4")}</a>.</p>
+        </div>
+
+        <div class="card">
+          <h2 class="mb-2">Sous-structure : le point critique</h2>
+          <p class="small mt-0">Le Mali compte une vingtaine de groupes linguistiques et culturels
+          (bambara, peul, soninké, songhaï, dogon, tamasheq, malinké, sénoufo, bobo…), avec des
+          degrés d'endogamie très variables selon les régions et les familles.</p>
+          <p class="small">Une table unique — a fortiori celle d'un pays voisin — ne représente pas
+          cette diversité. La correction de sous-structure θ atténue le biais sans le supprimer.</p>
+          <ul class="small muted" style="margin:0;padding-left:18px">
+            <li><strong>θ = 0,01</strong> : valeur par défaut, usage général.</li>
+            <li><strong>θ = 0,02 à 0,03</strong> : à essayer pour une population endogame ; si le
+            verdict change, concluez avec prudence et signalez la sensibilité.</li>
+            <li>Un LR élevé ne devient jamais une probabilité de culpabilité.</li>
+          </ul>
+          <p class="tiny muted mt-2">Dans l'application : le champ « Correction de sous-structure »
+          de la nouvelle analyse conserve la valeur choisie et l'affiche dans le rapport.</p>
+        </div>
+
+        <div class="card">
+          <h2 class="mb-2">Usages réalistes</h2>
+          <ul class="small muted" style="margin:0;padding-left:18px">
+            <li>Formation des officiers de police judiciaire, magistrats et étudiants : comprendre
+            ce qu'un LR dit et ne dit pas.</li>
+            <li>Contrôle de cohérence entre deux prélèvements d'une même personne (identité,
+            doublon, inversion d'étiquettes).</li>
+            <li>Appui indicatif au regroupement familial ou à l'identification de mineurs —
+            jamais comme preuve suffisante à elle seule.</li>
+            <li>Préparation de dossiers de disparition, de catastrophe ou de migration, en amont
+            d'une analyse par un laboratoire accrédité.</li>
+            <li>Sensibilisation à la chaîne de conservation et à la qualité des profils.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h2 class="mb-2">Contraintes de terrain</h2>
+          <ul class="small muted" style="margin:0;padding-left:18px">
+            <li><strong>Chaleur</strong> : 40–45 °C à Kayes, Gao ou Tombouctou ; privilégier les
+            cartes FTA ou des écouvillons séchés avec dessiccant plutôt qu'un transport à +4 °C
+            incertain.</li>
+            <li><strong>Logistique</strong> : délais de transport vers Bamako, coupures
+            d'électricité, envoi éventuel des échantillons à un laboratoire étranger.</li>
+            <li><strong>Consentement</strong> : expliquer en bambara, peul, songhaï ou tamasheq
+            avec un interprète formé ; tracer le consentement et le droit de retrait.</li>
+            <li><strong>Confidentialité</strong> : pseudonymiser dès le prélèvement ; ne jamais
+            saisir de nom, de numéro de dossier réel ou de données de santé dans cet outil de
+            démonstration.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h2 class="mb-2">Cadre institutionnel et juridique</h2>
+          <p class="small mt-0">À notre connaissance, le Mali ne dispose pas d'un laboratoire de
+          génétique forensique accrédité réalisant en routine les analyses ADN judiciaires ; les
+          prélèvements seraient adressés à des laboratoires étrangers. <strong>Cette situation doit
+          être vérifiée auprès des autorités compétentes</strong> avant tout usage réel.</p>
+          <ul class="small muted" style="margin:0;padding-left:18px">
+            <li>La preuve scientifique est appréciée par le juge ; un logiciel ne remplace ni un
+            laboratoire accrédité, ni une expertise contradictoire.</li>
+            <li>Protection des données : loi n° 2013-015 du 21 mai 2013 relative à la protection des
+            données à caractère personnel (à vérifier dans sa version en vigueur).</li>
+            <li>Principes : nécessité, proportionnalité, consentement, intérêt supérieur de
+            l'enfant, droit d'accès et de rectification.</li>
+            <li>Toute analyse réelle exige un cadre habilitant, une chaîne de conservation documentée
+            et une lecture critique par un expert.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h2 class="mb-2">Ce que l'outil ne fait pas</h2>
+          <ul class="small muted" style="margin:0;padding-left:18px">
+            <li>Pas de déconvolution de mélanges, pas de stutter, pas de seuils analytiques.</li>
+            <li>Pas de LR de parenté : le verdict « lien de parenté possible » est indicatif et
+            repose sur les règles, pas sur un calcul de kinship dédié.</li>
+            <li>Pas de base de données nationale, pas de recherche en fichier, pas de
+            rapprochement automatique.</li>
+            <li>Pas de validation judiciaire : application pédagogique, profils synthétiques
+            uniquement.</li>
+            <li>Module IA expérimental, entraîné sur données européennes : sur la référence
+            ouest-africaine, sa sortie est encore plus indicative.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card mt-3">
+        <h2 class="mb-2">Sources et pour aller plus loin</h2>
+        <ul class="small muted" style="margin:0;padding-left:18px">
+          <li>Zeye M.M.J. et al. (2024). Forensic autosomal and gonosomal STR marker reference
+          database for populations in Burkina Faso. <em>Scientific Reports</em> 14: 7369.
+          <a href="https://doi.org/10.1038/s41598-024-58179-4">doi:10.1038/s41598-024-58179-4</a></li>
+          <li>Vigeland M.D. (2023). norSTR : allele frequencies from published databases (CRAN),
+          licence GPL-3 — Europe et Norvège.</li>
+          <li>Note méthodologique complète :
+          <a href="https://github.com/mamadoukolykeita-arch/cellid-ai/blob/main/docs/mali.md">docs/mali.md</a>
+          (limites, choix de la référence, sensibilité à θ, usages).</li>
+        </ul>
+        <p class="tiny muted mt-2">Application pédagogique. Aucune donnée personnelle réelle.
+        Pour tout dossier réel : laboratoire accrédité, expert habilité et décision judiciaire.</p>
+      </div>
+    `;
   }
 
   /* ------------------------------------------------------------------ */
@@ -857,10 +1021,13 @@
         <div class="card">
           <h2 class="mb-2">Sciences et limites</h2>
           <ul class="small muted" style="margin:0;padding-left:18px">
-            <li>20 loci CODIS, fréquences publiques norSTR 2023 (Europe, Norvège).</li>
-            <li>LR Balding–Nichols (θ = 0,01), mutation μ = 0,002, fréquence plancher 0,002.</li>
+            <li>Mali / Afrique de l'Ouest : Burkina Faso 2024 (396 individus, 17/20 loci) — substitut
+            documenté, voir <a href="#/mali">Réalités du Mali</a>.</li>
+            <li>Europe et Norvège : norSTR 2023, 20 loci CODIS.</li>
+            <li>LR Balding–Nichols (θ réglable 0,01–0,03), mutation μ = 0,002, fréquence plancher 0,002.</li>
             <li>Seuil de conclusion : 8 loci minimum ; refus de conclure si données insuffisantes.</li>
-            <li>Forêt aléatoire 400 arbres exportée depuis le modèle Python (mêmes variables).</li>
+            <li>Forêt aléatoire 400 arbres exportée depuis le modèle Python (mêmes variables),
+            entraînée sur données européennes.</li>
             <li>Aucune donnée personnelle réelle ; profils synthétiques uniquement.</li>
             <li>Pas une expertise judiciaire.</li>
           </ul>
@@ -974,9 +1141,10 @@
       state.frequencies = frequencies;
       state.demo = demo;
       state.model = model;
-      state.defaultPopulation = Object.keys(frequencies.populations).includes("Europe (norSTR 2023)")
-        ? "Europe (norSTR 2023)"
-        : Object.keys(frequencies.populations)[0];
+      state.defaultPopulation = Object.keys(frequencies.populations).find((name) => name.startsWith("Mali"))
+        || (Object.keys(frequencies.populations).includes("Europe (norSTR 2023)")
+          ? "Europe (norSTR 2023)"
+          : Object.keys(frequencies.populations)[0]);
       loadStore();
       seedDemo();
       updateNetStatus();

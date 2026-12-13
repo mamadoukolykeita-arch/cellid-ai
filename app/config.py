@@ -47,7 +47,7 @@ class Settings:
         )
     )
     # Population de fréquences utilisée par défaut pour les calculs.
-    default_population = _env("DEFAULT_POPULATION", "Europe (norSTR 2023)")
+    default_population = _env("DEFAULT_POPULATION", "Mali / Afrique de l'Ouest (Burkina Faso 2024)")
     debug = _env("DEBUG", "0") == "1"
     session_cookie = "cellid_session"
     # En production (HTTPS), passer COOKIE_SECURE=1 pour le cookie de session.

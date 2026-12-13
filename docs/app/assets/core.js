@@ -1,5 +1,6 @@
 /* Cœur scientifique CELL-ID AI — portage fidèle de cellid/analysis.py.
- * Aucune donnée personnelle : fréquences publiques norSTR + profils synthétiques.
+ * Fréquences publiques norSTR 2023 (Europe, Norvège) et Zeye et al. 2024 (Burkina
+ * Faso, référence Afrique de l'Ouest pour le Mali) ; profils synthétiques.
  */
 (function (global) {
   "use strict";
@@ -120,7 +121,7 @@
     return Math.log10(MUTATION_RATE / Math.max(p, 1e-12));
   }
 
-  function compare(A, B, freqs, baseline) {
+  function compare(A, B, freqs, baseline, theta = THETA) {
     const rows = [];
     let lr = 0, n = 0, mm = 0, mx = 0, pa = 0, nd = 0, ibsN = 0, ibsSum = 0;
     let kin = true;
@@ -131,6 +132,12 @@
       let st = "nodata";
       let c = 0;
       let sh = null;
+      if (!freqs[loc]) {
+        // Locus absent de la table de population : exclu du calcul, jamais imputé.
+        nd += 1;
+        rows.push({ locus: loc, A: A[i], B: B[i], status: st, log10_lr: c });
+        continue;
+      }
       if (a === null || b === null) {
         nd += 1;
       } else {
@@ -153,9 +160,9 @@
           if (a.set.length === b.set.length && a.set.every((v, k) => v === b.set[k])) {
             st = "match";
             if (a.set.length === 1) {
-              c = -Math.log10(rHom(freq(freqs, loc, a.set[0])));
+              c = -Math.log10(rHom(freq(freqs, loc, a.set[0]), theta));
             } else {
-              c = -Math.log10(rHet(freq(freqs, loc, a.set[0]), freq(freqs, loc, a.set[1])));
+              c = -Math.log10(rHet(freq(freqs, loc, a.set[0]), freq(freqs, loc, a.set[1]), theta));
             }
           } else {
             st = "mismatch";
@@ -290,7 +297,8 @@
   function prepareFreqs(population) {
     const out = {};
     for (const loc of NAMES) {
-      const dist = population[loc] || {};
+      const dist = population[loc];
+      if (!dist) continue;
       const num = {};
       for (const [allele, f] of Object.entries(dist)) num[Number(allele)] = f;
       out[loc] = num;
@@ -301,6 +309,7 @@
   function randomProfile(freqs) {
     const out = {};
     for (const loc of NAMES) {
+      if (!freqs[loc]) { out[loc] = "-"; continue; }
       const alleles = Object.keys(freqs[loc]).map(Number).sort((a, b) => a - b);
       if (!alleles.length) { out[loc] = "-"; continue; }
       const weights = alleles.map((a) => freqs[loc][a]);

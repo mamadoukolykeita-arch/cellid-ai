@@ -15,15 +15,21 @@ npm start        # copie docs/app -> renderer/ puis lance Electron
 npm run package
 ```
 
-Résultat : `dist/CELL-ID AI-darwin-arm64/CELL-ID AI.app`.
+Résultat : `dist/CELL-ID AI-darwin-arm64/CELL-ID AI.app` et
+`dist/CELL-ID-AI-macOS-arm64.zip` (renommé `CELL-ID-AI-macOS.zip` pour la release).
 
-Pour une autre architecture : modifier `--arch=arm64` en `--arch=x64` dans le script
-`package` de `package.json`.
+Pour une autre architecture :
+
+```bash
+bash scripts/build-macos.sh x64
+```
 
 ## Fonctionnement
 
 - Protocole local `cellid://app/` : aucun serveur, aucune requête réseau.
 - Données persistées dans le stockage local Electron (`~/Library/Application Support/CELL-ID AI`).
+- Référence par défaut : Mali / Afrique de l'Ouest (Burkina Faso 2024, 17/20 loci),
+  avec correction de sous-structure θ réglable ; page « Réalités du Mali » intégrée.
 - Menu : navigation, impression/PDF, liens vers les livrables.
 - La fenêtre s'ouvre sans barre d'adresse ; l'application ne dépend d'aucun lien.
 

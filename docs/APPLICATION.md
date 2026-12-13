@@ -7,8 +7,11 @@ dépendent d'aucun serveur :
 2. **Application web permanente (PWA)** — un lien fixe, installable, qui fonctionne hors ligne.
 
 Les deux embarquent le même moteur scientifique (rapport de vraisemblance
-Balding–Nichols, verdicts, anomalies, forêt aléatoire) et les mêmes fréquences publiques
-norSTR 2023. Aucune donnée personnelle réelle, aucun compte, aucun envoi réseau.
+Balding–Nichols, verdicts, anomalies, forêt aléatoire) et les mêmes fréquences publiques :
+**Mali / Afrique de l'Ouest** (Burkina Faso 2024, 17/20 loci) par défaut, plus norSTR 2023
+(Europe, Norvège) pour comparer. Aucune donnée personnelle réelle, aucun compte, aucun
+envoi réseau. La page **Réalités du Mali** de l'application résume les limites et les
+usages ; la note complète est dans [`docs/mali.md`](mali.md).
 
 ---
 
@@ -16,7 +19,7 @@ norSTR 2023. Aucune donnée personnelle réelle, aucun compte, aucun envoi rése
 
 ### Téléchargement
 
-<https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v1.0.2>
+<https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v1.0.3>
 
 Télécharger `CELL-ID-AI-macOS.zip`, le décompresser, puis glisser **CELL-ID AI.app** dans
 le dossier **Applications**.
@@ -29,9 +32,10 @@ le dossier **Applications**.
 ### Ce que l'on voit
 
 Une fenêtre de logiciel, pas un site : barre latérale de navigation (Tableau de bord,
-Profils, Analyses, Données), barre d'outils, barre d'état en bas, tableaux denses,
-fiches de profils, rapports d'analyse imprimables. Aucune barre d'adresse, aucune
-connexion : l'application charge ses fichiers depuis un protocole local `cellid://app/`.
+Profils, Analyses, Données, Réalités du Mali), barre d'outils, barre d'état en bas,
+tableaux denses, fiches de profils, rapports d'analyse imprimables. Aucune barre
+d'adresse, aucune connexion : l'application charge ses fichiers depuis un protocole
+local `cellid://app/`.
 
 ### Menus et raccourcis
 
@@ -57,7 +61,9 @@ bash scripts/build-macos.sh x64   # Intel
 ```
 
 Le script synchronise `docs/app/` vers `desktop/renderer/`, empaquette l'application,
-applique l'icône, signe en ad hoc et produit `desktop/dist/CELL-ID-AI-macOS-arm64.zip`.
+applique l'icône, signe en ad hoc et produit `desktop/dist/CELL-ID-AI-macOS-arm64.zip`
+(renommé `CELL-ID-AI-macOS.zip` pour la release). Pour un Mac Intel, utiliser
+`bash scripts/build-macos.sh x64`.
 
 `npm start` lance la version de développement.
 
@@ -89,27 +95,51 @@ le renouvellement du cache hors ligne.
 
 ---
 
-## 3. Vérification scientifique du portage
+## 3. Référence Mali / Afrique de l'Ouest
+
+La population par défaut est **« Mali / Afrique de l'Ouest (Burkina Faso 2024) »** :
+
+- aucune table autosomal STR publiée pour le Mali n'a été identifiée (PubMed, Europe PMC,
+  OpenAlex, Crossref) ;
+- la référence retenue est l'étude de Zeye et al. 2024 sur 396 individus non apparentés
+  au Burkina Faso (20 loci, *Scientific Reports* 14: 7369) ;
+- 17 loci sur 20 sont disponibles ; `D1S1656`, `D10S1248` et `D22S1045` sont marqués
+  « sans donnée » et **exclus** du calcul, jamais imputés ;
+- la correction de sous-structure θ est réglable (0,01 par défaut, 0,02 ou 0,03 pour les
+  populations endogames) dans l'application de bureau et la PWA ;
+- la page **Réalités du Mali** détaille les usages, les contraintes de terrain (chaleur,
+  chaîne de conservation, consentement, interprétation) et le cadre institutionnel.
+
+Cette table est un **substitut régional documenté**, pas une table malienne. Elle doit
+être remplacée dès qu'une table malienne publiée sera disponible (procédure dans
+[`docs/mali.md`](mali.md)).
+
+---
+
+## 4. Vérification scientifique du portage
 
 Le moteur JavaScript (`docs/app/assets/core.js`) est un portage fidèle de
-`cellid/analysis.py`. Il a été comparé au moteur Python sur 36 cas (identiques, exclus,
-partiels, mixtures, données manquantes, aléatoires) :
+`cellid/analysis.py`. Il a été comparé au moteur Python sur des cas identiques, exclus,
+partiels, mixtures, données manquantes et aléatoires, pour l'Europe **et** pour la
+référence Mali (17 loci, trois loci absents) :
 
 - mêmes nombres de loci comparés, divergences, mixtures, partiels et sans-donnée ;
 - même verdict ;
 - même `log10 LR` à 1,4 × 10⁻¹⁴ près ;
 - même classe et même probabilité IA que la forêt aléatoire Python (exportée arbre par arbre).
 
-Un test automatisé (`tests/test_pwa_assets.py`) vérifie les données exportées et rejoue
-une comparaison JS/Python. Le script d'export est `scripts/export_pwa.py` ; il produit
-`frequencies.json`, `demo.json` et `model_rf.json`.
+Un test automatisé (`tests/test_pwa_assets.py`) vérifie les données exportées, l'exclusion
+des loci absents et rejoue une comparaison JS/Python sur les deux populations. Le script
+d'export est `scripts/export_pwa.py` ; il produit `frequencies.json`, `demo.json` et
+`model_rf.json`.
 
 ---
 
-## 4. Limites
+## 5. Limites
 
 - Pas de déconvolution des mélanges, pas de stutter, pas de seuils analytiques de laboratoire.
 - Les fréquences dépendent de la population ; le LR n'est pas une probabilité de culpabilité.
+- La référence Mali est burkinabè : approximation régionale, sous-structure non résolue.
 - Le module IA est expérimental : sur le test externe Norvège, il n'apporte pas de gain par
-  rapport aux règles (90,1 % contre 90,6 %).
+  rapport aux règles (90,1 % contre 90,6 %) ; il est entraîné sur des données européennes.
 - Application pédagogique, non destinée à une expertise judiciaire ou médicale.

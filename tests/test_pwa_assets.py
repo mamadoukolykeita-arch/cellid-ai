@@ -1,7 +1,8 @@
 """Vérifie les données exportées pour la PWA et la fidélité du moteur JavaScript.
 
 Le test compare le portage JS (`docs/app/assets/core.js`) au moteur Python sur des
-profils aléatoires. Il est ignoré si Node.js n'est pas disponible.
+profils aléatoires, pour la référence Mali/Afrique de l'Ouest et pour l'Europe.
+Il est ignoré si Node.js n'est pas disponible.
 """
 from __future__ import annotations
 
@@ -20,6 +21,11 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "docs" / "app" / "assets"
 NODE = shutil.which("node")
 
+MALI = "Mali / Afrique de l'Ouest (Burkina Faso 2024)"
+EUROPE = "Europe (norSTR 2023)"
+NORWAY = "Norvège (norSTR 2023)"
+MALI_LOCI = set(NAMES) - {"D1S1656", "D10S1248", "D22S1045"}
+
 
 @pytest.fixture(scope="module")
 def assets():
@@ -31,15 +37,18 @@ def assets():
 
 def test_pwa_assets_are_complete(assets):
     frequencies, demo, model = assets
-    assert set(frequencies["populations"]) == {
-        "Europe (norSTR 2023)",
-        "Norvège (norSTR 2023)",
-    }
+    assert set(frequencies["populations"]) == {MALI, EUROPE, NORWAY}
+    assert set(frequencies["populations"][MALI]) == MALI_LOCI
+    assert set(frequencies["populations"][EUROPE]) == set(NAMES)
+    assert set(frequencies["populations"][NORWAY]) == set(NAMES)
     for population in frequencies["populations"].values():
-        assert set(population) == set(NAMES)
-        assert all(len(dist) >= 5 for dist in population.values())
+        for locus, dist in population.items():
+            assert len(dist) >= 5, locus
+            assert abs(sum(dist.values()) - 1.0) < 1e-4, locus
+    assert frequencies["meta"]["populations"][MALI]["loci_disponibles"] == 17
     assert len(demo) == 6
     assert all(set(profile["genotypes"]) == set(NAMES) for profile in demo)
+    assert all("synthétique" in profile["origine"] for profile in demo)
     assert model["n_estimators"] == 400
     assert len(model["trees"]) == 400
     assert set(model["classes"]) == {
@@ -47,18 +56,37 @@ def test_pwa_assets_are_complete(assets):
     }
 
 
-@pytest.mark.skipif(NODE is None, reason="Node.js requis pour vérifier le moteur JS")
-def test_javascript_engine_matches_python(assets, tmp_path):
-    frequencies, _, _ = assets
-    population = frequencies["populations"]["Europe (norSTR 2023)"]
+def test_mali_loci_absents_sont_exclus():
+    """Un locus absent de la table de population doit être « sans donnée », pas imputé."""
+    frequencies = json.loads((ASSETS / "frequencies.json").read_text(encoding="utf-8"))
+    population = frequencies["populations"][MALI]
     freqs = {loc: {float(a): f for a, f in dist.items()} for loc, dist in population.items()}
-    baseline = frequencies["baselines"]["Europe (norSTR 2023)"]
+    profile = [
+        f"{sorted(freqs[loc])[0]}/{sorted(freqs[loc])[0]}" if loc in freqs else "10/10"
+        for loc in NAMES
+    ]
+    result = compare(profile, profile, freqs)
+    assert result["n"] == 17
+    assert result["nodata"] == 3
+    rows = {row["locus"]: row for row in result["rows"]}
+    for locus in ("D1S1656", "D10S1248", "D22S1045"):
+        assert rows[locus]["status"] == "nodata"
+        assert rows[locus]["log10_lr"] == 0
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js requis pour vérifier le moteur JS")
+@pytest.mark.parametrize("population_name", [MALI, EUROPE])
+def test_javascript_engine_matches_python(assets, tmp_path, population_name):
+    frequencies, _, _ = assets
+    population = frequencies["populations"][population_name]
+    freqs = {loc: {float(a): f for a, f in dist.items()} for loc, dist in population.items()}
+    baseline = frequencies["baselines"][population_name]
 
     rng = random.Random(1234)
     cases = []
     for _ in range(12):
-        a = [f"{rng.choice(sorted(freqs[loc]))}/{rng.choice(sorted(freqs[loc]))}" for loc in NAMES]
-        b = [f"{rng.choice(sorted(freqs[loc]))}/{rng.choice(sorted(freqs[loc]))}" for loc in NAMES]
+        a = [f"{rng.choice(sorted(freqs[loc]))}/{rng.choice(sorted(freqs[loc]))}" if loc in freqs else "10/10" for loc in NAMES]
+        b = [f"{rng.choice(sorted(freqs[loc]))}/{rng.choice(sorted(freqs[loc]))}" if loc in freqs else "10/10" for loc in NAMES]
         if rng.random() < 0.3:
             b = [value if rng.random() > 0.15 else "-" for value in a]
         cases.append({"a": a, "b": b})

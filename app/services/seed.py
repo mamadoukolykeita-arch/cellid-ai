@@ -24,10 +24,11 @@ from ..security import hash_password
 from .frequencies import load_frequencies
 
 POPULATIONS = {
+    "Mali / Afrique de l'Ouest (Burkina Faso 2024)": DATA_DIR / "BurkinaFaso_WestAfrica_2024.txt",
     "Europe (norSTR 2023)": DATA_DIR / "EuropaDB_v2023.txt",
     "Norvège (norSTR 2023)": DATA_DIR / "NorskDB_v2023.txt",
 }
-SOURCE = "norSTR v2023 (CRAN), base européenne publiée"
+SOURCE = "norSTR v2023 (CRAN) ; Zeye et al. 2024, Sci Rep (Burkina Faso)"
 DEMO_EMAIL = "demo@cellid.ai"
 DEMO_PASSWORD = "demo1234"
 
