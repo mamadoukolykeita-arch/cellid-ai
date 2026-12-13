@@ -19,7 +19,7 @@ usages ; la note complète est dans [`docs/mali.md`](mali.md).
 
 ### Téléchargement
 
-<https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v2.0.0>
+<https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v2.0.1>
 
 Télécharger `CELL-ID-AI-macOS.zip`, le décompresser, puis glisser **CELL-ID AI.app** dans
 le dossier **Applications**.
@@ -49,6 +49,10 @@ local `cellid://app/`.
 | Palette de commandes | ⌘K |
 | Imprimer / rapport PDF | ⌘P |
 | Recharger / outils de développement | menu Affichage |
+
+Au premier lancement, la base est **vide** : 0 profil, 0 analyse. Le jeu de démonstration
+(6 profils synthétiques) se charge à la demande depuis le tableau de bord, la palette ⌘K ou
+la page Données ; « Tout effacer » remet la base à zéro.
 
 La version 2.0 ajoute un **laboratoire de scénarios** (même personne, ADN dégradé,
 parent-enfant, personnes différentes, contamination) avec courbe du LR en fonction de θ,

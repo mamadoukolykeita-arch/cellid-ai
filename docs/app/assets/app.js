@@ -7,7 +7,7 @@
   const CD = window.CellID;
   const KEY = "cellid.pwa.v1";
   const THEME_KEY = "cellid.theme";
-  const APP_VERSION = "2.0.0";
+  const APP_VERSION = "2.0.1";
   const view = document.getElementById("view");
   const toastEl = document.getElementById("toast");
   const netStatus = document.getElementById("net-status");
@@ -247,7 +247,19 @@
   /* Stockage local                                                      */
   /* ------------------------------------------------------------------ */
   function defaultStore() {
-    return { v: 1, seeded: false, profiles: [], analyses: [] };
+    return { v: 2, seeded: false, cleanup2: true, profiles: [], analyses: [] };
+  }
+
+  function purgeDemoStore() {
+    const demoIds = new Set(state.store.profiles.filter((p) => p.demo).map((p) => p.id));
+    if (demoIds.size) {
+      state.store.profiles = state.store.profiles.filter((p) => !p.demo);
+      state.store.analyses = state.store.analyses.filter(
+        (a) => !demoIds.has(a.a.profileId) && !demoIds.has(a.b.profileId)
+      );
+    }
+    state.store.cleanup2 = true;
+    state.store.v = 2;
   }
 
   function loadStore() {
@@ -256,6 +268,10 @@
       const parsed = raw ? JSON.parse(raw) : null;
       if (parsed && Array.isArray(parsed.profiles) && Array.isArray(parsed.analyses)) {
         state.store = parsed;
+        if (!state.store.cleanup2) {
+          purgeDemoStore();
+          saveStore();
+        }
       } else {
         state.store = defaultStore();
       }
@@ -273,20 +289,35 @@
     }
   }
 
-  function seedDemo() {
-    if (state.store.seeded) return;
-    state.store.profiles = state.demo.map((item, index) => ({
-      id: index + 1,
-      code: item.code,
-      nom: item.nom,
-      tissu: item.tissu,
-      origine: item.origine,
-      created: new Date(Date.now() - (state.demo.length - index) * 3600 * 1000).toISOString(),
-      demo: true,
-      genotypes: item.genotypes,
-    }));
+  function demoLoaded() {
+    return state.store.profiles.some((p) => p.demo);
+  }
+
+  function loadDemoProfiles(silent) {
+    if (!state.demo.length) return 0;
+    let next = nextId(state.store.profiles);
+    let added = 0;
+    state.demo.forEach((item) => {
+      if (state.store.profiles.some((p) => String(p.code).toLowerCase() === String(item.code).toLowerCase())) return;
+      state.store.profiles.push({
+        id: next,
+        code: item.code,
+        nom: item.nom,
+        tissu: item.tissu,
+        origine: item.origine,
+        created: new Date(Date.now() - (state.demo.length - added) * 3600 * 1000).toISOString(),
+        demo: true,
+        genotypes: item.genotypes,
+      });
+      next += 1;
+      added += 1;
+    });
     state.store.seeded = true;
-    saveStore();
+    if (added) saveStore();
+    if (!silent) {
+      toast(added ? `${added} profils de démonstration chargés.` : "Les profils de démonstration sont déjà présents.");
+    }
+    return added;
   }
 
   /* ------------------------------------------------------------------ */
@@ -410,6 +441,11 @@
       .sort((a, b) => a.created.localeCompare(b.created))
       .slice(-14)
       .map((a) => a.result.log10_lr);
+    const empty = profiles.length === 0;
+    if (empty) {
+      renderEmptyDashboard(loci);
+      return;
+    }
 
     const scenarios = [
       [demoA, demoA2, "Même personne — deux prélèvements"],
@@ -442,7 +478,7 @@
       </div>
 
       <section class="grid grid-4 mb-3">
-        <div class="card stat"><span class="stat-icon">▤</span><span class="stat-label">Profils locaux</span><strong>${profiles.length}</strong><span class="stat-sub">dont ${profiles.filter((p) => p.demo).length} synthétiques</span></div>
+        <div class="card stat"><span class="stat-icon">▤</span><span class="stat-label">Profils locaux</span><strong>${profiles.length}</strong><span class="stat-sub">${profiles.length ? `dont ${profiles.filter((p) => p.demo).length} synthétiques` : "base vierge"}</span></div>
         <div class="card stat"><span class="stat-icon">⌁</span><span class="stat-label">Analyses</span><strong>${analyses.length}</strong><span class="stat-sub">historique conservé</span></div>
         <div class="card stat"><span class="stat-icon">◎</span><span class="stat-label">Loci exploitables</span><strong>${loci}</strong><span class="stat-sub">sur 20 loci CODIS</span></div>
         <div class="card stat"><span class="stat-icon">✓</span><span class="stat-label">Dernier log₁₀ LR</span><strong>${last ? fmtLogLR(last.result.log10_lr) : "—"}</strong><span class="stat-sub">${last ? esc(VERDICT_SHORT[last.result.verdict] || "") : "aucune analyse"}</span></div>
@@ -485,8 +521,9 @@
               <button class="btn btn-primary" id="quick-run" style="width:100%">Comparer les profils</button>
               <p class="tiny muted mt-2">Référence : ${esc(state.defaultPopulation)} · θ = 0,01.
               <a href="#/mali">Contexte Mali</a></p>
-            ` : `<p class="small muted mt-0">Deux profils sont nécessaires.</p>
-              <a class="btn" href="#/profiles/new" style="width:100%">Créer un profil</a>`}
+            ` : `<p class="small muted mt-0">Un second profil est nécessaire pour comparer.</p>
+              <a class="btn" href="#/profiles/new" style="width:100%">Créer un profil</a>
+              ${demoLoaded() ? "" : `<button class="btn btn-light mt-2" id="load-demo-3" style="width:100%">Charger la démonstration</button>`}`}
           </div>
 
           <div class="card">
@@ -497,7 +534,9 @@
                   <button class="scenario-row" data-a="${a.id}" data-b="${b.id}">
                     <span>${esc(label)}</span><span class="arrow">→</span>
                   </button>`).join("")}
-              </div>` : `<p class="small muted mt-0">Profils de démonstration absents.</p>`}
+              </div>` : `<p class="small muted mt-0">Aucun profil de démonstration chargé. Les jeux d'essai
+              s'ajoutent à la demande, sans toucher à vos propres profils.</p>
+              <button class="btn btn-light mt-2" id="load-demo-3" style="width:100%">Charger la démonstration</button>`}
             <p class="tiny muted mt-2">Chaque jeu d'essai est calculé localement, puis conservé dans l'historique.</p>
           </div>
         </div>
@@ -516,6 +555,97 @@
         runAndOpen(a, b);
       });
     }
+    const loadDemo = document.getElementById("load-demo-3");
+    if (loadDemo) {
+      loadDemo.addEventListener("click", () => {
+        loadDemoProfiles();
+        render();
+      });
+    }
+  }
+
+  function renderEmptyDashboard(loci) {
+    view.innerHTML = `
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Vue d'ensemble</p>
+          <h1>Tableau de bord</h1>
+          <p class="lead">Base vierge : 0 profil, 0 analyse. Saisissez vos propres profils
+          synthétiques ou chargez la démonstration pour explorer l'outil. Tout reste sur ce poste.</p>
+        </div>
+        <div class="actions">
+          <button class="btn" id="load-demo">Charger la démonstration</button>
+          <a class="btn btn-primary" href="#/profiles/new">Créer mon premier profil</a>
+        </div>
+      </div>
+
+      <div class="context-strip">
+        <span class="chip accent"><span class="led"></span>${esc(shortPop(state.defaultPopulation))}</span>
+        <span class="chip">${loci}/20 loci utiles</span>
+        <span class="chip">θ = 0,01 par défaut</span>
+        <span class="chip">μ = 0,002</span>
+        <span class="chip">${isDesktop ? "Poste de bureau" : "PWA hors ligne"}</span>
+      </div>
+
+      <section class="grid grid-4 mb-3">
+        <div class="card stat"><span class="stat-icon">▤</span><span class="stat-label">Profils locaux</span><strong>0</strong><span class="stat-sub">base vierge</span></div>
+        <div class="card stat"><span class="stat-icon">⌁</span><span class="stat-label">Analyses</span><strong>0</strong><span class="stat-sub">aucun historique</span></div>
+        <div class="card stat"><span class="stat-icon">◎</span><span class="stat-label">Loci exploitables</span><strong>${loci}</strong><span class="stat-sub">sur 20 loci CODIS</span></div>
+        <div class="card stat"><span class="stat-icon">✓</span><span class="stat-label">Dernier log₁₀ LR</span><strong>—</strong><span class="stat-sub">aucune analyse</span></div>
+      </section>
+
+      <section class="dash-grid">
+        <div class="card glow">
+          <span class="tag">Démarrage</span>
+          <h2 class="mt-2">Trois étapes, base à zéro</h2>
+          <ol class="start-steps">
+            <li><span class="step-num">1</span><div><strong>Saisir un profil</strong>
+              <p>20 loci CODIS, format <span class="mono">13/15</span> ou <span class="mono">14</span>
+              pour un homozygote. Un locus non lu reste <span class="mono">-</span>.</p></div></li>
+            <li><span class="step-num">2</span><div><strong>Comparer deux profils</strong>
+              <p>Le rapport de vraisemblance Balding–Nichols est calculé localement, θ = 0,01 par défaut.</p></div></li>
+            <li><span class="step-num">3</span><div><strong>Lire la robustesse</strong>
+              <p>Chaque rapport balaie θ de 0 à 0,05 et retire un locus à la fois (jackknife), puis
+              génère une note d'analyse et une empreinte SHA-256.</p></div></li>
+          </ol>
+          <div class="actions mt-3">
+            <a class="btn btn-primary" href="#/profiles/new">Créer un profil</a>
+            <button class="btn" id="load-demo-2">Charger 6 profils de démonstration</button>
+            <a class="btn btn-ghost" href="#/lab">Ouvrir le laboratoire</a>
+          </div>
+          <p class="tiny muted mt-2">Les profils de démonstration sont synthétiques et restent facultatifs :
+          la base peut demeurer vide.</p>
+        </div>
+
+        <div class="dash-side">
+          <div class="card">
+            <h2 class="mb-2">Référence active</h2>
+            <dl class="kv">
+              <dt>Population</dt><dd>${esc(state.defaultPopulation)}</dd>
+              <dt>Loci</dt><dd>${loci} / 20</dd>
+              <dt>θ</dt><dd>0,01 (réglable 0–0,05)</dd>
+              <dt>Mutation μ</dt><dd>0,002</dd>
+            </dl>
+            <p class="tiny muted mt-2">Les loci absents de la référence sont exclus du calcul, jamais
+            imputés. <a href="#/mali">Réalités du Mali</a></p>
+          </div>
+          <div class="card">
+            <h2 class="mb-2">Laboratoire</h2>
+            <p class="small muted mt-0">Aucun profil requis : générez un scénario synthétique et faites
+            varier θ en direct pour voir réagir le LR.</p>
+            <a class="btn btn-primary" href="#/lab" style="width:100%">Ouvrir le laboratoire</a>
+          </div>
+        </div>
+      </section>
+    `;
+    ["load-demo", "load-demo-2"].forEach((id) => {
+      const button = document.getElementById(id);
+      if (!button) return;
+      button.addEventListener("click", () => {
+        loadDemoProfiles();
+        render();
+      });
+    });
   }
 
   /* ------------------------------------------------------------------ */
@@ -545,7 +675,7 @@
       const target = document.getElementById("profiles-table");
       if (!filtered.length) {
         target.innerHTML = `<div class="card empty"><strong>Aucun profil trouvé</strong>
-          ${q ? "Essayez un autre terme de recherche." : "Créez un profil ou réinitialisez les données de démonstration."}</div>`;
+          ${q ? "Essayez un autre terme de recherche." : "Créez un profil, ou chargez la démonstration depuis le tableau de bord."}</div>`;
         return;
       }
       target.innerHTML = `
@@ -773,9 +903,26 @@
 
   function renderAnalysisForm(preselectA) {
     if (state.store.profiles.length < 2) {
-      view.innerHTML = `<div class="card empty"><strong>Deux profils sont nécessaires</strong>
-        Créez au moins deux profils avant de lancer une analyse.<div class="actions mt-2" style="justify-content:center">
-        <a class="btn btn-primary" href="#/profiles/new">Créer un profil</a></div></div>`;
+      view.innerHTML = `
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Comparaison</p>
+            <h1>Nouvelle analyse</h1>
+            <p class="lead">Une comparaison exige deux profils enregistrés.</p>
+          </div>
+          <a class="btn btn-ghost" href="#/analyses">Retour</a>
+        </div>
+        <div class="card empty"><strong>Deux profils sont nécessaires</strong>
+          Créez au moins deux profils, ou chargez la démonstration pour essayer immédiatement.
+          <div class="actions mt-2" style="justify-content:center">
+            <a class="btn btn-primary" href="#/profiles/new">Créer un profil</a>
+            <button class="btn" id="load-demo-analysis">Charger la démonstration</button>
+          </div>
+        </div>`;
+      document.getElementById("load-demo-analysis").addEventListener("click", () => {
+        loadDemoProfiles();
+        render();
+      });
       return;
     }
     const options = state.store.profiles
@@ -1519,10 +1666,11 @@
             <button class="btn btn-primary" id="export-data">Exporter mes données</button>
             <label class="btn btn-light" for="import-file">Importer une sauvegarde</label>
             <input id="import-file" type="file" accept="application/json,.json" hidden>
-            <button class="btn btn-danger" id="reset-data">Réinitialiser</button>
+            ${demoLoaded() ? "" : `<button class="btn" id="load-demo-data">Charger la démonstration</button>`}
+            <button class="btn btn-danger" id="reset-data">Tout effacer</button>
           </div>
-          <p class="tiny muted mt-2">L'import remplace les données actuelles après confirmation. Exportez d'abord
-          une sauvegarde.</p>
+          <p class="tiny muted mt-2">À l'installation, la base est vide : 0 profil, 0 analyse. La démonstration
+          est facultative. « Tout effacer » remet la base à zéro ; exportez d'abord une sauvegarde.</p>
         </div>
         <div class="card">
           <h2 class="mb-2">Poste de travail</h2>
@@ -1578,13 +1726,20 @@
     document.getElementById("theme-toggle-2").addEventListener("click", () => { toggleTheme(); renderData(); });
     document.getElementById("palette-open-2").addEventListener("click", openPalette);
     document.getElementById("reset-data").addEventListener("click", () => {
-      if (!confirm("Effacer tous les profils et analyses de cet appareil, puis restaurer la démo ?")) return;
+      if (!confirm("Effacer tous les profils et analyses de cet appareil ? La base reviendra à zéro.")) return;
       localStorage.removeItem(KEY);
       state.store = defaultStore();
-      seedDemo();
-      toast("Données réinitialisées.");
+      saveStore();
+      toast("Base remise à zéro.");
       go("/dashboard");
     });
+    const loadDemoData = document.getElementById("load-demo-data");
+    if (loadDemoData) {
+      loadDemoData.addEventListener("click", () => {
+        loadDemoProfiles();
+        renderData();
+      });
+    }
   }
 
   function exportData() {
@@ -1616,8 +1771,9 @@
         if (!Array.isArray(payload.profiles) || !Array.isArray(payload.analyses)) throw new Error("format");
         if (!confirm(`Remplacer les données actuelles par ${payload.profiles.length} profil(s) et ${payload.analyses.length} analyse(s) ?`)) return;
         state.store = {
-          v: 1,
-          seeded: true,
+          v: 2,
+          seeded: false,
+          cleanup2: true,
           profiles: payload.profiles.filter((p) => p && p.code && p.genotypes),
           analyses: payload.analyses.filter((a) => a && a.result && a.a && a.b),
         };
@@ -1649,6 +1805,10 @@
       { label: "Réalités du Mali", kind: "Page", keywords: "mali contexte", run: () => go("/mali") },
       { label: "Nouveau profil", kind: "Action", keywords: "créer saisir", run: () => go("/profiles/new") },
       { label: "Nouvelle analyse", kind: "Action", keywords: "comparer", run: () => go("/analyses/new") },
+      ...(demoLoaded() ? [] : [{
+        label: "Charger les profils de démonstration", kind: "Action", keywords: "démo exemples synthétiques",
+        run: () => { loadDemoProfiles(); render(); },
+      }]),
       { label: "Basculer le thème clair / sombre", kind: "Action", keywords: "apparence", run: toggleTheme },
       { label: "Exporter mes données", kind: "Action", keywords: "sauvegarde json", run: exportData },
     ];
@@ -1804,7 +1964,6 @@
           ? "Europe (norSTR 2023)"
           : Object.keys(frequencies.populations)[0]);
       loadStore();
-      seedDemo();
       updateNetStatus();
       window.addEventListener("online", updateNetStatus);
       window.addEventListener("offline", updateNetStatus);

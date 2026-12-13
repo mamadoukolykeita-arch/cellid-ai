@@ -1,7 +1,7 @@
 {
   "name": "cellid-ai-desktop",
   "productName": "CELL-ID AI",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "CELL-ID AI — application de bureau autonome pour la vérification de profils STR",
   "main": "main.js",
   "private": true,

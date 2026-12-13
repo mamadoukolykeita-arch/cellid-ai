@@ -10,7 +10,7 @@ Projet de soutenance — bio-informatique, base de données MySQL et module d'ap
 **Page publique des livrables :** <https://mamadoukolykeita-arch.github.io/cellid-ai/>
 **Application permanente (installable, hors ligne) :** <https://mamadoukolykeita-arch.github.io/cellid-ai/app/>
 **Dépôt public :** <https://github.com/mamadoukolykeita-arch/cellid-ai>
-**Livraison v2.0.0 :** <https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v2.0.0>
+**Livraison v2.0.1 :** <https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v2.0.1>
 
 > Deux façons d'utiliser CELL-ID AI sans serveur : l'application web permanente (PWA) et
 > l'application de bureau macOS. Les deux embarquent le même moteur scientifique et les mêmes
@@ -40,6 +40,8 @@ Projet de soutenance — bio-informatique, base de données MySQL et module d'ap
   d'analyse téléchargeable ; toute modification des données change l'empreinte.
 - **Référence Mali / Afrique de l'Ouest** : Burkina Faso 2024 (17/20 loci), loci absents
   exclus et jamais imputés.
+- **Base vierge au premier lancement** : 0 profil, 0 analyse. Le jeu de démonstration
+  (6 profils synthétiques) se charge à la demande, et « Tout effacer » remet la base à zéro.
 
 ## 2. Stack
 
@@ -216,7 +218,7 @@ CELLID-AI/
 │   ├── memoire_content.py      # contenu structuré du mémoire
 │   ├── generate_slides.py      # support de soutenance PPTX
 │   └── export_schema.py        # DDL depuis les modèles
-└── tests/                      # 28 tests (unitaire + intégration)
+└── tests/                      # 29 tests (unitaire + intégration)
 ```
 
 ### Documents
@@ -249,7 +251,7 @@ Les tests web utilisent une base **SQLite isolée** (`test_cellid.db`), jamais l
 
 ## 10. Déploiement
 
-Le dépôt contient `Procfile`, `render.yaml` et `Dockerfile`. Les 28 tests se lancent avec `pytest -q tests`.
+Le dépôt contient `Procfile`, `render.yaml` et `Dockerfile`. Les 29 tests se lancent avec `pytest -q tests`.
 Le schéma est portable MySQL **et** PostgreSQL (le pilote est choisi automatiquement à partir
 de `DATABASE_URL`).
 
