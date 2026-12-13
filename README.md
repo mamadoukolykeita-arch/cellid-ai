@@ -12,8 +12,8 @@ Projet de soutenance — bio-informatique, base de données MySQL et module d'ap
 **Dépôt public :** <https://github.com/mamadoukolykeita-arch/cellid-ai>
 **Livraison v2.0.2 :** <https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v2.0.2>
 
-> Deux façons d'utiliser CELL-ID AI sans serveur : l'application de bureau macOS et
-> l'application web permanente (PWA), installable sur Windows, Linux, Android et
+> Deux façons d'utiliser CELL-ID AI sans serveur : les applications natives macOS et
+> Windows, et l'application web permanente (PWA), installable sur Linux, Android et
 > iPhone/iPad. Toutes embarquent le même moteur scientifique et les mêmes données ;
 > elles fonctionnent hors ligne et ne contiennent que des profils synthétiques.
 
@@ -112,10 +112,12 @@ Deux déclinaisons ne nécessitent ni serveur ni base de données :
 
 - **Application de bureau macOS** (Apple Silicon) : archive `CELL-ID-AI-macOS.zip` de la
   release — fenêtre native Electron avec barre latérale, tableaux, fiches et rapports ;
-  aucun lien, aucun réseau, données persistées sur le poste. Sur Mac Intel ou pour les
-  autres systèmes, utiliser la PWA (identique).
+  aucun lien, aucun réseau, données persistées sur le poste. Sur Mac Intel, utiliser la PWA.
+- **Application portable Windows** : archive `CELL-ID-AI-Windows-x64.zip` — décompresser et
+  lancer `CELL-ID AI.exe`, sans installation ni droits administrateur. Windows 10/11 x64.
+  Non signée : SmartScreen → « Informations complémentaires » → « Exécuter quand même ».
 - **PWA permanente** : <https://mamadoukolykeita-arch.github.io/cellid-ai/app/> —
-  même interface, installable sur **Windows, Linux, Android, iPhone/iPad** et macOS.
+  même interface, installable sur **Linux, Android, iPhone/iPad** (et macOS/Windows).
   Une fois installée, elle s'ouvre dans sa propre fenêtre et fonctionne hors ligne.
   Les données restent sur chaque appareil (export/import JSON pour les transférer).
 
@@ -222,7 +224,7 @@ CELLID-AI/
 │   ├── memoire_content.py      # contenu structuré du mémoire
 │   ├── generate_slides.py      # support de soutenance PPTX
 │   └── export_schema.py        # DDL depuis les modèles
-└── tests/                      # 30 tests (unitaire + intégration)
+└── tests/                      # 31 tests (unitaire + intégration)
 ```
 
 ### Documents
@@ -255,7 +257,7 @@ Les tests web utilisent une base **SQLite isolée** (`test_cellid.db`), jamais l
 
 ## 10. Déploiement
 
-Le dépôt contient `Procfile`, `render.yaml` et `Dockerfile`. Les 30 tests se lancent avec `pytest -q tests`.
+Le dépôt contient `Procfile`, `render.yaml` et `Dockerfile`. Les 31 tests se lancent avec `pytest -q tests`.
 Le schéma est portable MySQL **et** PostgreSQL (le pilote est choisi automatiquement à partir
 de `DATABASE_URL`).
 

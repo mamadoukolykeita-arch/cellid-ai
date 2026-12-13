@@ -111,6 +111,18 @@ def test_pwa_installable_multiplateforme():
         assert needle in css
 
 
+def test_paquet_windows_portable():
+    """L'archive Windows doit être reproductible depuis macOS, avec icône et métadonnées."""
+    script = (ROOT / "desktop" / "scripts" / "build-windows.sh").read_text(encoding="utf-8")
+    package = json.loads((ROOT / "desktop" / "package.json").read_text(encoding="utf-8"))
+    assert "--platform=win32" in script
+    assert "--arch=" in script
+    assert "--icon=build/icon" in script
+    assert "--app-version=2.0.2" in script
+    assert (ROOT / "desktop" / "build" / "icon.ico").is_file()
+    assert package["scripts"]["package:win"] == "bash scripts/build-windows.sh"
+
+
 def test_pwa_demarrage_base_vierge():
     """Aucun profil ne doit être créé automatiquement : la démonstration est facultative."""
     app_js = (ASSETS / "app.js").read_text(encoding="utf-8")

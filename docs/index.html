@@ -163,6 +163,7 @@
       </p>
       <div class="cta">
         <a class="btn btn-primary" href="https://github.com/mamadoukolykeita-arch/cellid-ai/releases/download/v2.0.2/CELL-ID-AI-macOS.zip">Télécharger l'application macOS</a>
+        <a class="btn btn-ghost" href="https://github.com/mamadoukolykeita-arch/cellid-ai/releases/download/v2.0.2/CELL-ID-AI-Windows-x64.zip">Application Windows</a>
         <a class="btn btn-ghost" href="app/">Ouvrir dans le navigateur</a>
         <a class="btn btn-ghost" href="Memoire_CELL-ID_AI.pdf">Lire le mémoire (PDF)</a>
         <a class="btn btn-ghost" href="Soutenance_CELL-ID_AI.pptx">Support de soutenance</a>
@@ -173,8 +174,8 @@
   <section>
     <div class="wrap">
       <h2>L'application</h2>
-      <p class="section-lead">Une seule station d'analyse, partout : application native pour macOS,
-      et application installable depuis le navigateur sur Windows, Linux, Android et iPhone.
+      <p class="section-lead">Une seule station d'analyse, partout : application native pour macOS
+      et Windows, application installable depuis le navigateur sur Linux, Android et iPhone.
       Aucun compte, aucune donnée envoyée, fonctionnement hors ligne.</p>
       <div class="grid">
         <div class="card">
@@ -185,11 +186,19 @@
           <a class="more" href="https://github.com/mamadoukolykeita-arch/cellid-ai/releases/download/v2.0.2/CELL-ID-AI-macOS.zip">Télécharger le zip macOS →</a>
         </div>
         <div class="card">
-          <span class="tag">Windows · Linux</span>
+          <span class="tag">Windows · x64</span>
+          <h3>Application portable</h3>
+          <p>Zip portable : décompresser, puis lancer <code>CELL-ID AI.exe</code>. Pas d'installation,
+          pas de droits administrateur, aucune connexion. Windows 10 et 11, processeurs Intel ou AMD
+          (et ARM via émulation).</p>
+          <a class="more" href="https://github.com/mamadoukolykeita-arch/cellid-ai/releases/download/v2.0.2/CELL-ID-AI-Windows-x64.zip">Télécharger le zip Windows →</a>
+        </div>
+        <div class="card">
+          <span class="tag">Linux</span>
           <h3>Installer depuis Chrome ou Edge</h3>
           <p>Ouvrez le lien, puis cliquez sur l'icône d'installation de la barre d'adresse
           (ou menu ⋮ → « Installer CELL-ID AI »). L'application s'ouvre dans sa propre fenêtre
-          et fonctionne hors ligne, sans installeur à télécharger.</p>
+          et fonctionne hors ligne, sans paquet à télécharger.</p>
           <a class="more" href="app/?install=1">Ouvrir et installer →</a>
         </div>
         <div class="card">
@@ -209,7 +218,9 @@
       </div>
       <p class="note">Le lien <code>…/cellid-ai/app/</code> est hébergé sur GitHub Pages et reste
       permanent. L'application installée embarque les mêmes fichiers et ne dépend d'aucun lien
-      ni d'aucune connexion après la première ouverture. Le zip macOS est signé en ad hoc et
+      ni d'aucune connexion après la première ouverture. Les deux applications natives sont
+      signées en ad hoc (pas de certificat Apple ni Microsoft) : sur macOS, clic droit → Ouvrir ;
+      sur Windows, « Informations complémentaires » → « Exécuter quand même ». Le zip macOS est
       destiné aux Mac Apple Silicon (M1 et suivants) ; sur un Mac Intel, utilisez la version web,
       identique et tout aussi complète.</p>
       <p class="note"><strong>Contexte Mali.</strong> La population par défaut est une référence
@@ -284,7 +295,7 @@
         <div class="card">
           <span class="tag">Code</span>
           <h3>Application et livraison</h3>
-          <p>FastAPI, MySQL/PostgreSQL, 30 tests automatisés. Dépôt public et archive complète de la version 2.0.2.</p>
+          <p>FastAPI, MySQL/PostgreSQL, 31 tests automatisés. Dépôt public et archive complète de la version 2.0.2.</p>
           <a class="more" href="https://github.com/mamadoukolykeita-arch/cellid-ai">Dépôt GitHub →</a>
           <a class="more" href="https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v2.0.2">Release v2.0.2 →</a>
         </div>

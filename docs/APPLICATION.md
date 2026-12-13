@@ -1,13 +1,14 @@
 # Applications autonomes — CELL-ID AI
 
-En plus de la plateforme FastAPI/MySQL, CELL-ID AI est fourni sous deux formes qui ne
+En plus de la plateforme FastAPI/MySQL, CELL-ID AI est fourni sous trois formes qui ne
 dépendent d'aucun serveur :
 
 1. **Application de bureau macOS** — une vraie fenêtre de logiciel, sans navigateur.
-2. **Application web permanente (PWA)** — un lien fixe, installable sur **Windows, Linux,
-   Android, iPhone/iPad** (et macOS), qui fonctionne hors ligne.
+2. **Application portable Windows** — même fenêtre native, sans installation.
+3. **Application web permanente (PWA)** — un lien fixe, installable sur **Linux, Android,
+   iPhone/iPad** (et macOS/Windows), qui fonctionne hors ligne.
 
-Les deux embarquent le même moteur scientifique (rapport de vraisemblance
+Toutes embarquent le même moteur scientifique (rapport de vraisemblance
 Balding–Nichols, verdicts, anomalies, forêt aléatoire) et les mêmes fréquences publiques :
 **Mali / Afrique de l'Ouest** (Burkina Faso 2024, 17/20 loci) par défaut, plus norSTR 2023
 (Europe, Norvège) pour comparer. Aucune donnée personnelle réelle, aucun compte, aucun
@@ -86,7 +87,39 @@ applique l'icône, signe en ad hoc et produit `desktop/dist/CELL-ID-AI-macOS-arm
 
 ---
 
-## 2. Lien permanent (PWA)
+## 2. Application portable Windows
+
+### Téléchargement
+
+<https://github.com/mamadoukolykeita-arch/cellid-ai/releases/tag/v2.0.2>
+
+Télécharger `CELL-ID-AI-Windows-x64.zip`, le décompresser où vous voulez, puis lancer
+**CELL-ID AI.exe**. Aucune installation, aucun droit administrateur : le dossier peut être
+placé sur une clé USB ou dans `Documents`. Windows 10 et 11, processeurs Intel/AMD x64
+(ARM via l'émulation Windows).
+
+> L'exécutable n'est pas signé avec un certificat Microsoft. Au premier lancement,
+> SmartScreen peut afficher « Windows a protégé votre ordinateur » :
+> **Informations complémentaires** → **Exécuter quand même**. Cette autorisation n'est
+> demandée qu'une fois.
+
+Les données sont enregistrées dans `%APPDATA%\CELL-ID AI` et persistent d'un lancement à
+l'autre. L'export/import JSON reste disponible dans **Données**.
+
+### Construire l'application Windows soi-même
+
+```bash
+cd desktop
+npm install
+npm run package:win        # x64 → dist/CELL-ID-AI-Windows-x64.zip
+```
+
+`electron-packager` applique l'icône `.ico` et les métadonnées de version sans Wine
+(éditeur de ressources PE en JavaScript). Aucune signature Windows n'est appliquée.
+
+---
+
+## 3. Lien permanent (PWA)
 
 **<https://mamadoukolykeita-arch.github.io/cellid-ai/app/>**
 
